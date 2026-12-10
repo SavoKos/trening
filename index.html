@@ -90,8 +90,25 @@ body.resting main{padding-bottom:calc(var(--tab) + var(--sb) + 112px)}
 .tag{flex:none;font-size:13px;font-weight:650;padding:4px 10px;border-radius:999px;background:var(--bg);color:var(--mu);white-space:nowrap}
 .tag.up{background:color-mix(in srgb,var(--up) 15%,transparent);color:var(--up)}
 .tag.dn{background:color-mix(in srgb,var(--dn) 15%,transparent);color:var(--dn)}
-.hint{display:flex;gap:6px;align-items:center;font-size:14px;font-weight:600;color:var(--up);margin:0 0 8px}
-.hint svg{flex:none}
+.hint{display:flex;gap:6px;align-items:flex-start;font-size:14px;font-weight:600;color:var(--up);margin:0 0 8px;line-height:1.4}
+.hint svg{flex:none;margin-top:2px}
+.exr{display:flex;align-items:center;gap:2px;flex:none;margin:-8px -8px 0 0}
+.nb{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;color:var(--mu)}
+.nb:active{background:var(--bg)}
+.unote{display:flex;gap:8px;align-items:flex-start;font-size:15px;line-height:1.4;background:var(--bg);border-radius:12px;padding:9px 11px;margin:0 0 10px;color:var(--ink)}
+.unote svg{flex:none;margin-top:2px;color:var(--mu)}
+.in.sug::placeholder{color:light-dark(var(--d),var(--c));opacity:1;font-weight:650}
+.in.sug:placeholder-shown{border:1.5px dashed color-mix(in srgb,var(--c) 60%,var(--ln))}
+.pv small.pr,.prt,.prl{color:light-dark(#8f5d00,#fbbf24)}
+.prt{font-weight:700}
+.tag.pr{background:color-mix(in srgb,#f59e0b 20%,transparent);color:light-dark(#8f5d00,#fbbf24)}
+.row.prf{animation:prf 1.4s ease-out;border-radius:12px}
+@keyframes prf{0%{background:color-mix(in srgb,#f59e0b 35%,transparent)}100%{background:transparent}}
+.prl{font-weight:650;margin:-4px 0 10px}
+.dur{display:inline-flex;align-items:center;gap:5px;color:#f4f4f6;font-weight:600;font-variant-numeric:tabular-nums}
+.ta{display:block;width:100%;min-height:92px;margin-top:10px;border:1px solid var(--ln);border-radius:12px;background:var(--sf);padding:12px;font:inherit;font-size:16px;color:var(--ink);resize:vertical}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.hl.rec li span small{display:block;font-size:13px;color:var(--mu)}
 .sets{display:grid;gap:6px}
 .row{display:grid;grid-template-columns:22px minmax(0,1fr) 78px 62px 44px;gap:8px;align-items:center;min-height:52px}
 .row.rh{min-height:0;font-size:13px;color:var(--mu)}
@@ -271,11 +288,11 @@ const RULES=`<details class="rules"><summary>Pravila plana</summary><ul>
 <li><b>San:</b> 7–9 sati. Bez toga trpe oporavak i rast.</li>
 <li><b>Proteini:</b> oko 1,6–2,2 g po kg tjelesne težine dnevno.</li>
 <li><b>Kalorije:</b> blagi suficit (oko 200–300 kcal dnevno) ako želiš da dobiješ masu.</li></ul></details>`;
-const KEY='trening.v1',DEF={sound:true,wake:true,sc:false,scName:'Odmor',restC:150,restI:75};
+const KEY='trening.v1',DEF={sound:true,wake:true,sc:false,scName:'Odmor',restC:150,restI:75,sug:true,incB:2.5,incD:2,incM:2.5};
 let MEM=null;
 const load=()=>{try{const t=localStorage.getItem(KEY);return t?JSON.parse(t):null}catch(e){return MEM}};
-const raw=load()||{};
-const S={sessions:Array.isArray(raw.sessions)?raw.sessions:[],active:raw.active||null,timer:raw.timer||null,set:Object.assign({},DEF,raw.set||{}),inst:!!raw.inst,nx:[1,2,3,4].includes(raw.nx)?raw.nx:null};
+const raw=load()||{},obj=o=>o&&typeof o==='object'&&!Array.isArray(o)?o:{};
+const S={sessions:Array.isArray(raw.sessions)?raw.sessions:[],active:raw.active||null,timer:raw.timer||null,set:Object.assign({},DEF,raw.set||{}),inst:!!raw.inst,nx:[1,2,3,4].includes(raw.nx)?raw.nx:null,notes:obj(raw.notes),steps:obj(raw.steps)};
 const save=()=>{const t=JSON.stringify(S);try{localStorage.setItem(KEY,t)}catch(e){MEM=JSON.parse(t)}};
 const V={tab:'t',day:1,train:false,date:0};
 const $=s=>document.querySelector(s),HERO=$('#hero'),MAIN=$('#main');
@@ -291,6 +308,15 @@ const dkey=t=>{const d=new Date(t);return d.getFullYear()+'-'+d.getMonth()+'-'+d
 const thou=n=>String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g,'.');
 const EX={};DAYS.forEach(D=>D.ex.forEach(e=>{if(!EX[e.id])EX[e.id]={id:e.id,name:e.name,days:[]};EX[e.id].days.push(D.n)}));
 const rest=e=>e.k==='c'?S.set.restC:S.set.restI;
+/* equipment decides the default weight step: b barbell, d dumbbells, m cable or machine, w bodyweight plus load */
+const EQ={'incline-press':'b','pull-ups':'w','lat-pulldown':'m','chest-supported-row':'m','chest-press-machine':'m','cable-fly':'m','barbell-curl':'b','skull-crusher':'b','lateral-raise':'d','overhead-triceps':'m','hammer-curl':'d','cable-pushdown':'m','rear-delt-fly':'d','bench-press':'b','seated-cable-row':'m','dips':'w','one-arm-row':'d','preacher-curl':'d','close-grip-bench':'b','db-shoulder-press':'d','cable-curl-behind':'m','rope-pushdown':'m'};
+const INC={b:'incB',d:'incD',m:'incM',w:'incB'},EQN={b:'šipku',d:'bučice',m:'sajlu i mašinu',w:'dodatni teg'};
+const stepFor=id=>{const v=+S.steps[id];return v>0?v:S.set[INC[EQ[id]]]};
+const fset=x=>x.w?fmt(x.w)+' kg × '+x.r:x.r+' pon.';
+const fdur=ms=>{const s=Math.max(0,Math.floor(ms/1000)),h=Math.floor(s/3600),m=Math.floor(s%3600/60),z=x=>String(x).padStart(2,'0');return h?h+':'+z(m)+':'+z(s%60):m+':'+z(s%60)};
+const PEN='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>';
+const NOTE='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h14v11l-5 5H5z"/><path d="M14 20v-5h5"/></svg>';
+const CLOCK='<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/></svg>';
 const FRAMED=(()=>{try{return window.top!==window.self}catch(e){return true}})();
 const IOS=/iP(hone|od|ad)/.test(navigator.userAgent),STANDALONE=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
 const CK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
@@ -310,16 +336,25 @@ function autoFinish(){const a=active();if(a&&Date.now()-lastAct(a)>5*3600e3){fin
 function delta(x,p){if(!p)return null;const dw=Math.round((x.w-p.w)*100)/100,dr=x.r-p.r;if(dw>0)return['up','+'+fmt(dw)+' kg'];if(dw<0)return['dn','−'+fmt(-dw)+' kg'];if(dr>0)return['up','+'+dr+' pon.'];if(dr<0)return['dn','−'+(-dr)+' pon.'];return['eq','isto']}
 function verdict(now,prev){let u=0,d=0;now.forEach((x,i)=>{const r=delta(x,prev[i]||prev[prev.length-1]);if(r&&r[0]==='up')u++;else if(r&&r[0]==='dn')d++});return u>d?'up':d>u?'dn':'eq'}
 const VT={up:'Bolje',eq:'Isto',dn:'Slabije',nw:'Prvi put'};
+/* records: a set beats every earlier set of that exercise (heavier, more reps at the top weight, or higher estimated 1RM); the first session only sets the baseline */
+function prList(id){const ss=logged().filter(s=>done(s,id).length).sort((a,b)=>a.start-b.start),ev=[];let mw=-1,mr=0,me=0,first=true;
+for(const s of ss){(s.sets[id]||[]).forEach((x,i)=>{if(!x||!x.done)return;const e1=x.w*(1+x.r/30);
+if(!first&&(x.w>mw||(x.w===mw&&x.r>mr)||(x.w>0&&e1>me+1e-9)))ev.push({s,i,x});
+if(x.w>mw){mw=x.w;mr=x.r}else if(x.w===mw&&x.r>mr)mr=x.r;if(e1>me)me=e1});first=false}return ev}
+const prObjs=id=>new Set(prList(id).map(v=>v.x));
 
 /* training view */
 function plate(D,roll,label){const P=(a,r,c)=>{const q=a*Math.PI/180;return (c+r*Math.cos(q)).toFixed(1)+' '+(c+r*Math.sin(q)).toFixed(1)};let bolts='';for(let i=0;i<6;i++){const q=(i*60+30)*Math.PI/180;bolts+=`<circle cx="${(100+25*Math.cos(q)).toFixed(1)}" cy="${(100+25*Math.sin(q)).toFixed(1)}" r="2.6" fill="#858b94"/>`}
 return `<svg class="plate${roll?' roll':''}" viewBox="0 0 200 200" aria-hidden="true"><circle cx="107" cy="109" r="95" fill="#000" opacity=".45"/><circle cx="100" cy="100" r="96" fill="${D.d}"/><circle cx="97" cy="97" r="92" fill="${D.c}"/><path d="M${P(192,86,97)} A86 86 0 0 1 ${P(262,86,97)}" fill="none" stroke="${D.l}" stroke-width="3" stroke-linecap="round"/><circle cx="100" cy="100" r="72" fill="none" stroke="${D.d}" stroke-width="3"/><circle cx="99" cy="99" r="69" fill="none" stroke="${D.l}" stroke-width="1" opacity=".55"/><text x="100" y="160" text-anchor="middle" fill="${D.k}" opacity=".92" font-family="Barlow Condensed,system-ui,sans-serif" font-weight="700" font-size="15">${label||'DAN '+D.n}</text><circle cx="101.5" cy="101.5" r="36" fill="#5f656e"/><circle cx="99.5" cy="99.5" r="35" fill="#c9cdd3"/><circle cx="100" cy="100" r="31" fill="none" stroke="#eceef1" stroke-width="1.2"/>${bolts}<circle cx="100" cy="100" r="14" fill="#151517"/><path d="M${P(15,14,100)} A14 14 0 0 1 ${P(80,14,100)}" fill="none" stroke="#9aa0a8" stroke-width="2"/></svg>`}
-function card(D,e,cur){const pv=prevFor(e.id,cur),ps=pv?pv.sets:[],arr=(cur&&cur.sets[e.id])||[],dn=arr.filter(x=>x&&x.done);
-let tag='';if(dn.length>=e.sets)tag=pv?`<span class="tag ${verdict(dn,ps)}">${VT[verdict(dn,ps)]}</span>`:'<span class="tag">Gotovo</span>';else if(dn.length)tag=`<span class="tag">${dn.length}/${e.sets}</span>`;
-const hint=pv&&ps.length>=e.sets&&ps.slice(0,e.sets).every(x=>x.r>=e.hi)&&dn.length<e.sets?`<p class="hint">${UP}Prošli put svi setovi na ${e.hi}+ ponavljanja. Povećaj težinu.</p>`:'';
-let rows='';for(let i=0;i<e.sets;i++){const p=ps[i]||ps[ps.length-1]||null,x=arr[i]||null,ok=!!(x&&x.done),dl=ok?delta(x,p):null;
-rows+=`<div class="row${ok?' done':''}" data-i="${i}"><span class="n">${i+1}</span><span class="pv">${p?fmt(p.w)+' × '+p.r:'—'}${dl?`<small class="${dl[0]}">${dl[1]}</small>`:''}</span><input class="in kg" inputmode="decimal" enterkeyhint="next" autocomplete="off" aria-label="Set ${i+1}, kilogrami" placeholder="${p?fmt(p.w):e.bw?'0':'kg'}" data-p="${p?p.w:''}" value="${x&&x.w!=null?fmt(x.w):''}"><input class="in re" inputmode="numeric" enterkeyhint="done" autocomplete="off" aria-label="Set ${i+1}, ponavljanja" placeholder="${p?p.r:e.lo+'–'+e.hi}" data-p="${p?p.r:''}" value="${x&&x.r!=null?x.r:''}"><button class="ck" aria-label="Set ${i+1} gotov" aria-pressed="${ok}">${CK}</button></div>`}
-return `<article class="ex" data-ex="${e.id}"><div class="exh"><div><h3>${esc(e.name)}</h3><p class="exm">${e.sets} × ${e.lo}–${e.hi} · odmor ${mmss(rest(e))}${pv?' · prošli put '+dshort(pv.s.start):''}</p></div>${tag}</div><p class="exn">${esc(e.note)}</p>${hint}<div class="sets"><div class="row rh"><span>Set</span><span>Prošli put</span><span>${e.bw?'+kg':'kg'}</span><span>Pon.</span><span></span></div>${rows}</div></article>`}
+function card(D,e,cur){const pv=prevFor(e.id,cur),ps=pv?pv.sets:[],arr=(cur&&cur.sets[e.id])||[],dn=arr.filter(x=>x&&x.done),prs=prObjs(e.id),st=stepFor(e.id);
+const top=!!pv&&ps.length>=e.sets&&ps.slice(0,e.sets).every(x=>x.r>=e.hi),up=top&&S.set.sug;
+let tag='';if(dn.length>=e.sets)tag=dn.some(x=>prs.has(x))?'<span class="tag pr">Rekord</span>':pv?`<span class="tag ${verdict(dn,ps)}">${VT[verdict(dn,ps)]}</span>`:'<span class="tag">Gotovo</span>';else if(dn.length)tag=`<span class="tag">${dn.length}/${e.sets}</span>`;
+const hint=top&&dn.length<e.sets?`<p class="hint">${UP}<span>Prošli put svi setovi na ${e.hi}+ ponavljanja. ${up?`Prijedlog za danas: +${fmt(st)} kg.`:'Povećaj težinu.'}</span></p>`:'';
+const note=S.notes[e.id]?`<p class="unote">${NOTE}<span>${esc(S.notes[e.id])}</span></p>`:'';
+let rows='';for(let i=0;i<e.sets;i++){const p=ps[i]||ps[ps.length-1]||null,x=arr[i]||null,ok=!!(x&&x.done),dl=ok?delta(x,p):null,sw=p?(up?Math.round((p.w+st)*100)/100:p.w):null,sr=p?(up?e.lo:p.r):null;
+const sm=ok&&prs.has(x)?'<small class="pr">Rekord</small>':dl?`<small class="${dl[0]}">${dl[1]}</small>`:'';
+rows+=`<div class="row${ok?' done':''}" data-i="${i}"><span class="n">${i+1}</span><span class="pv">${p?fmt(p.w)+' × '+p.r:'—'}${sm}</span><input class="in kg${up?' sug':''}" inputmode="decimal" enterkeyhint="next" autocomplete="off" aria-label="Set ${i+1}, kilogrami" placeholder="${sw!=null?fmt(sw):e.bw?'0':'kg'}" data-p="${sw!=null?sw:''}" value="${x&&x.w!=null?fmt(x.w):''}"><input class="in re${up?' sug':''}" inputmode="numeric" enterkeyhint="done" autocomplete="off" aria-label="Set ${i+1}, ponavljanja" placeholder="${sr!=null?sr:e.lo+'–'+e.hi}" data-p="${sr!=null?sr:''}" value="${x&&x.r!=null?x.r:''}"><button class="ck" aria-label="Set ${i+1} gotov" aria-pressed="${ok}">${CK}</button></div>`}
+return `<article class="ex" data-ex="${e.id}"><div class="exh"><div><h3>${esc(e.name)}</h3><p class="exm">${e.sets} × ${e.lo}–${e.hi} · odmor ${mmss(rest(e))}${pv?' · prošli put '+dshort(pv.s.start):''}</p></div><div class="exr">${tag}<button class="nb" data-note="${e.id}" aria-label="Bilješka i korak težine: ${esc(e.name)}">${PEN}</button></div></div><p class="exn">${esc(e.note)}</p>${note}${hint}<div class="sets"><div class="row rh"><span>Set</span><span>Prošli put</span><span>${e.bw?'+kg':'kg'}</span><span>Pon.</span><span></span></div>${rows}</div></article>`}
 let lastPlate=0;
 function accent(D,el){const s=(el||document.documentElement).style;s.setProperty('--c',D.c);s.setProperty('--d',D.d);s.setProperty('--l',D.l);s.setProperty('--k',D.k)}
 /* rest days: the plan rests 1 day after Dan 2 and 2 days after Dan 4 */
@@ -344,12 +379,12 @@ MAIN.innerHTML=topBoxes()+weekStrip(p)+`<div class="box">Po planu ide jedan dan 
 function renderTrain(){const p=plan7(),a=active();if(p[0].rest&&!V.train&&!(a&&nDone(a))){renderRest(p);return}
 const D=DAYS[V.day-1],cur=a&&a.day===V.day?a:null,nx=a?a.day:nextDay(),kn=p.findIndex(x=>x.day===nx&&!x.st);accent(D);const roll=lastPlate!==D.n;lastPlate=D.n;
 const tot=D.ex.reduce((s,e)=>s+e.sets,0),dn=cur?D.ex.reduce((s,e)=>s+Math.min(done(cur,e.id).length,e.sets),0):0;
-HERO.innerHTML=`${plate(D,roll)}<div class="hx"><h1>Dan ${D.n}</h1><p class="sub">${D.t} · ${D.v}</p><p class="meta">${D.ex.length} ${pl(D.ex.length,'vježba','vježbe','vježbi')} · ${tot} ${pl(tot,'set','seta','setova')}</p></div>${chipsHTML(D.n,nx)}${!dn&&D.n!==nx&&!(a&&nDone(a))?`<div class="prog"><span class="why">Po redu je Dan ${nx}</span><button class="setnx" data-setnx="${D.n}">Postavi Dan ${D.n} kao sljedeći</button></div>`:`<div class="prog"><div class="track"><i style="width:${tot?dn/tot*100:0}%"></i></div><span>${dn?dn+'/'+tot+' '+pl(tot,'set','seta','setova'):D.n===nx?'sljedeći po redu'+(kn>0?', '+whenTxt(kn):''):'po redu je Dan '+nx}</span></div>`}`;
+HERO.innerHTML=`${plate(D,roll)}<div class="hx"><h1>Dan ${D.n}</h1><p class="sub">${D.t} · ${D.v}</p><p class="meta">${D.ex.length} ${pl(D.ex.length,'vježba','vježbe','vježbi')} · ${tot} ${pl(tot,'set','seta','setova')}</p></div>${chipsHTML(D.n,nx)}${!dn&&D.n!==nx&&!(a&&nDone(a))?`<div class="prog"><span class="why">Po redu je Dan ${nx}</span><button class="setnx" data-setnx="${D.n}">Postavi Dan ${D.n} kao sljedeći</button></div>`:`<div class="prog"><div class="track"><i style="width:${tot?dn/tot*100:0}%"></i></div><span>${dn?dn+'/'+tot+' '+pl(tot,'set','seta','setova'):D.n===nx?'sljedeći po redu'+(kn>0?', '+whenTxt(kn):''):'po redu je Dan '+nx}</span>${cur&&dn?`<span class="dur" id="dur" aria-label="Trajanje treninga">${CLOCK}<span>${fdur(Date.now()-cur.start)}</span></span>`:''}</div>`}`;
 let h=topBoxes();
 if(a&&!cur&&nDone(a))h+=`<div class="box">Dan ${a.day} je u toku (${nDone(a)} ${pl(nDone(a),'set','seta','setova')}). <button class="lnk" data-go="${a.day}">Nazad na Dan ${a.day}</button> ili <button class="lnk" data-fin>završi ga</button>.</div>`;
 h+=weekStrip(p);
 if(!logged().length)h+=`<div class="box"><b>Prvi trening.</b> Upiši kilograme i ponavljanja pa štikliraj set. Sljedeći put ih vidiš u koloni „Prošli put“.</div>`;
-else h+=`<p class="tip">Kvačica na praznom setu upisuje isto kao prošli put.</p>`;
+else h+=`<p class="tip">Kvačica na praznom setu upisuje sivi broj: isto kao prošli put, ili prijedlog u boji kad je vrijeme za veću težinu.</p>`;
 h+=`<p class="tip">Zagrijavanje: 1–2 lakša seta prije prve vježbe.</p>`;
 h+=D.ex.map(e=>card(D,e,cur)).join('');
 if(cur&&dn)h+=`<button class="btn" id="fin">Završi trening</button>`;
@@ -364,13 +399,14 @@ if(x0&&x0.done){x0.done=false;delete x0.t;save();renderTrain();return}
 let w=num(c.kg.value),r=num(c.re.value);if(w==null)w=num(c.kg.dataset.p);if(r==null)r=num(c.re.dataset.p);if(w==null&&c.e.bw)w=0;
 if(w==null){nudge(c.kg);return}if(r==null||r<=0){nudge(c.re);return}
 const s=sessionFor(V.day),arr=s.sets[c.e.id]||(s.sets[c.e.id]=[]);arr[c.i]={w,r:Math.round(r),done:true,t:Date.now()};save();unlockAudio();wake();
-const D=DAYS[V.day-1],all=D.ex.every(e=>done(s,e.id).length>=e.sets);
-if(all){S.timer=null;save();tick();toast('Svi setovi su gotovi. Završi trening na dnu.')}else startRest(rest(c.e),c.e.name);
-renderTrain()}
+const D=DAYS[V.day-1],all=D.ex.every(e=>done(s,e.id).length>=e.sets),x=arr[c.i],isPR=prObjs(c.e.id).has(x);
+if(all){S.timer=null;save();tick()}else startRest(rest(c.e),c.e.name);
+renderTrain();
+if(isPR){toast('Novi rekord: '+fset(x));const r=MAIN.querySelector(`.ex[data-ex="${c.e.id}"] .row[data-i="${c.i}"]`);if(r)r.classList.add('prf')}else if(all)toast('Svi setovi su gotovi. Završi trening na dnu.')}
 async function finishFlow(){const a=active();if(!a)return;const n=nDone(a);if(!await ask('Završiti trening?',`Dan ${a.day} · ${n} ${pl(n,'set','seta','setova')} upisano.`,'Završi'))return;const s=finishActive(true);S.timer=null;save();tick();unwake();V.day=nextDay();V.tab='t';V.train=false;render();scrollTo(0,0);if(s)summary(s)}
 function summary(s){const D=DAYS[s.day-1],n=nDone(s),min=Math.max(1,Math.round((s.end-s.start)/60000));let vol=0;
-const rows=D.ex.map(e=>{const d=done(s,e.id);d.forEach(x=>vol+=x.w*x.r);if(!d.length)return'';const p=prevFor(e.id,s),v=p?verdict(d,p.sets):'nw';return `<li><span>${esc(e.name)}</span><span class="tag ${v}">${VT[v]}</span></li>`}).join('');const N=DAYS[nextDay()-1];
-openSheet(`<h2 class="st">Trening završen</h2><p class="mu">Dan ${D.n} · ${D.t} · ${D.v} · ${dlong(s.start)}</p><div class="fg3"><div><b>${min}</b><span>${pl(min,'minut','minuta','minuta')}</span></div><div><b>${n}</b><span>${pl(n,'set','seta','setova')}</span></div><div><b>${thou(vol)}</b><span>kg ukupno</span></div></div><ul class="hl">${rows}</ul><p class="mu">Sljedeći trening: <b>Dan ${N.n} · ${N.t} · ${N.v}</b>, ${whenTxt(Math.max(1,plan7().findIndex(x=>x.day===N.n&&!x.st)))}</p><button class="btn" data-close>U redu</button>`,D)}
+let npr=0;const rows=D.ex.map(e=>{const d=done(s,e.id);d.forEach(x=>vol+=x.w*x.r);if(!d.length)return'';const prs=prObjs(e.id),k=d.filter(x=>prs.has(x)).length;npr+=k;const p=prevFor(e.id,s),v=k?'pr':p?verdict(d,p.sets):'nw';return `<li><span>${esc(e.name)}</span><span class="tag ${v}">${v==='pr'?'Rekord':VT[v]}</span></li>`}).join('');const N=DAYS[nextDay()-1];
+openSheet(`<h2 class="st">Trening završen</h2><p class="mu">Dan ${D.n} · ${D.t} · ${D.v} · ${dlong(s.start)}</p><div class="fg3"><div><b>${min}</b><span>${pl(min,'minut','minuta','minuta')}</span></div><div><b>${n}</b><span>${pl(n,'set','seta','setova')}</span></div><div><b>${thou(vol)}</b><span>kg ukupno</span></div></div>${npr?`<p class="prl">${npr} ${pl(npr,'novi rekord','nova rekorda','novih rekorda')}</p>`:''}<ul class="hl">${rows}</ul><p class="mu">Sljedeći trening: <b>Dan ${N.n} · ${N.t} · ${N.v}</b>, ${whenTxt(Math.max(1,plan7().findIndex(x=>x.day===N.n&&!x.st)))}</p><button class="btn" data-close>U redu</button>`,D)}
 
 /* progress view */
 function series(id){return logged().sort((a,b)=>a.start-b.start).map(s=>{const d=done(s,id);if(!d.length)return null;let top=d[0];for(const x of d)if(x.w>top.w||(x.w===top.w&&x.r>top.r))top=x;return{t:s.start,w:top.w,r:top.r,reps:d.reduce((a,x)=>a+x.r,0),e1:Math.max(...d.map(x=>x.w*(1+x.r/30))),sets:d}}).filter(Boolean)}
@@ -386,30 +422,32 @@ for(let i=0;i<84;i++){const d=new Date(st);d.setDate(st.getDate()+i);const day=m
 accent(DAYS[V.day-1]);
 HERO.innerHTML=`<div class="hx"><h1>Napredak</h1></div><div class="figs"><div><b>${ss.length}</b><span>${pl(ss.length,'trening','treninga','treninga')} ukupno</span></div><div><b>${wk}</b><span>ove sedmice</span></div><div><b>${sets}</b><span>${pl(sets,'set','seta','setova')}</span></div></div><div class="cal" role="img" aria-label="Treninzi u posljednjih 12 sedmica">${cal}</div><div class="leg">${DAYS.map(d=>`<span><i style="background:${d.c}"></i>Dan ${d.n}</span>`).join('')}<span>12 sedmica, od ponedjeljka</span></div>`;
 const grp=(t,days)=>`<p class="sec">${t}</p>`+Object.keys(EX).filter(id=>days.includes(EX[id].days[0])).map(exRow).join('');
-MAIN.innerHTML=(ss.length?'':`<div class="box">Kad upišeš prve setove, ovdje vidiš napredak svake vježbe. Dodirni vježbu za grafikon.</div>`)+grp('Grudi + leđa',[1,3])+grp('Ruke + ramena',[2,4])}
+const evs=Object.keys(EX).flatMap(id=>{const m=new Map();prList(id).forEach(v=>m.set(v.s.id,Object.assign({id},v)));return[...m.values()]}).sort((a,b)=>(b.s.start-a.s.start)||((b.x.t||0)-(a.x.t||0))).slice(0,6);
+const recs=evs.length?`<p class="sec first">Zadnji rekordi</p><ul class="hl rec">${evs.map(v=>`<li><span>${esc(EX[v.id].name)}<small>${dshort(v.s.start)}</small></span><b class="prt">${fset(v.x)}</b></li>`).join('')}</ul>`:'';
+MAIN.innerHTML=(ss.length?'':`<div class="box">Kad upišeš prve setove, ovdje vidiš napredak svake vježbe. Dodirni vježbu za grafikon.</div>`)+recs+grp('Grudi + leđa',[1,3])+grp('Ruke + ramena',[2,4])}
 let CRO=null;
 function nice(x){if(!(x>0))return 1;const p=10**Math.floor(Math.log10(x)),f=x/p;return(f<=1?1:f<=2?2:f<=2.5?2.5:f<=5?5:10)*p}
 function drawChart(svg,ser,k,unit){const W=svg.clientWidth,H=svg.clientHeight;if(!W||!H)return;const m={l:42,r:18,t:26,b:28},iw=W-m.l-m.r,ih=H-m.t-m.b,v=ser.map(p=>p[k]);let lo=Math.min(...v),hi=Math.max(...v);if(lo===hi){lo-=lo?Math.max(1,lo*.1):1;hi+=hi?Math.max(1,hi*.1):1}const stp=nice((hi-lo)/3);lo=Math.max(0,Math.floor(lo/stp)*stp);hi=Math.ceil(hi/stp)*stp;
 const n=ser.length,X=i=>m.l+(n<2?iw/2:i*iw/(n-1)),Y=x=>m.t+ih-(x-lo)/(hi-lo)*ih;let g='';for(let t=lo;t<=hi+1e-9;t+=stp)g+=`<line class="gl" x1="${m.l}" x2="${W-m.r}" y1="${Y(t).toFixed(1)}" y2="${Y(t).toFixed(1)}"/><text x="${m.l-8}" y="${(Y(t)+4).toFixed(1)}" text-anchor="end">${fmt(t)}</text>`;
 const pts=ser.map((p,i)=>X(i).toFixed(1)+','+Y(p[k]).toFixed(1)),L=ser[n-1],lx=X(n-1),ly=Y(L[k]);
 svg.innerHTML=`<defs><linearGradient id="ga" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--c);stop-opacity:.25"/><stop offset="1" style="stop-color:var(--c);stop-opacity:0"/></linearGradient></defs>${g}${n>1?`<path d="M${X(0).toFixed(1)},${Y(lo).toFixed(1)} L${pts.join(' L')} L${lx.toFixed(1)},${Y(lo).toFixed(1)} Z" fill="url(#ga)"/><polyline class="ln" points="${pts.join(' ')}"/>`:''}${ser.map((p,i)=>`<circle class="${i===n-1?'dl':'dt'}" cx="${X(i).toFixed(1)}" cy="${Y(p[k]).toFixed(1)}" r="${i===n-1?5:3.5}"/>`).join('')}<text class="vl" x="${lx.toFixed(1)}" y="${(ly-12).toFixed(1)}" text-anchor="${n<2?'middle':'end'}">${fmt(L[k])} ${unit}</text><text x="${X(0).toFixed(1)}" y="${H-6}" text-anchor="${n<2?'middle':'start'}">${dshort(ser[0].t)}</text>${n>1?`<text x="${lx.toFixed(1)}" y="${H-6}" text-anchor="end">${dshort(L.t)}</text>`:''}`}
-function openEx(id){const e=EX[id],ser=series(id),D=DAYS[e.days[0]-1];let h=`<h2 class="st">${esc(e.name)}</h2><p class="mu">${e.days.map(n=>'Dan '+n).join(' i ')}</p>`;
+function openEx(id){const e=EX[id],ser=series(id),D=DAYS[e.days[0]-1],prs=prObjs(id);let h=`<h2 class="st">${esc(e.name)}</h2><p class="mu">${e.days.map(n=>'Dan '+n).join(' i ')} · <button class="lnk" data-note="${id}">${S.notes[id]?'Uredi bilješku':'Dodaj bilješku'}</button></p>${S.notes[id]?`<p class="unote">${NOTE}<span>${esc(S.notes[id])}</span></p>`:''}`;
 if(!ser.length){openSheet(h+`<p>Još nema upisanih setova za ovu vježbu.</p>`,D);return}
 const bw=ser.every(p=>!p.w),k=bw?'reps':'w',unit=bw?'pon.':'kg',L=ser[ser.length-1],F=ser[0],ch=L[k]-F[k],best=Math.max(...ser.map(p=>p[k]));
 h+=`<div class="big">${bw?L.reps+' pon.':fmt(L.w)+' kg × '+L.r}</div><p class="mu">${bw?'ukupno ponavljanja':'najteži set'} · ${dlong(L.t)}</p><div class="fg3"><div><b>${ch>0?'+':ch<0?'−':''}${fmt(Math.abs(ch))}</b><span>${unit} od ${dshort(F.t)}</span></div><div><b>${fmt(best)}</b><span>rekord, ${unit}</span></div>${bw?`<div><b>${ser.length}</b><span>${pl(ser.length,'trening','treninga','treninga')}</span></div>`:`<div><b>${fmt(Math.round(L.e1*2)/2)}</b><span>procjena 1RM, kg</span></div>`}</div>
-<div class="fig"><svg id="chart" role="img" aria-label="${bw?'Ukupno ponavljanja':'Najteži set'} po treningu"></svg></div><p class="sec">Svi treninzi</p><ul class="hl">${ser.slice().reverse().map(p=>`<li><span>${dlong(p.t)}</span><span>${p.sets.map(x=>fmt(x.w)+'×'+x.r).join(' · ')}</span></li>`).join('')}</ul>`;
-openSheet(h,D);const svg=$('#chart'),draw=()=>drawChart(svg,ser,k,unit);CRO=new ResizeObserver(draw);CRO.observe(svg)}
+<div class="fig"><svg id="chart" role="img" aria-label="${bw?'Ukupno ponavljanja':'Najteži set'} po treningu"></svg></div><p class="sec">Svi treninzi</p><ul class="hl">${ser.slice().reverse().map(p=>`<li><span>${dlong(p.t)}</span><span>${p.sets.map(x=>prs.has(x)?`<b class="prt">${fmt(x.w)}×${x.r}</b>`:fmt(x.w)+'×'+x.r).join(' · ')}</span></li>`).join('')}</ul>${prs.size?'<p class="mu">Rekordi su označeni bojom.</p>':''}`;
+openSheet(h,D);const svg=$('#chart'),draw=()=>drawChart(svg,ser,k,unit);draw();CRO=new ResizeObserver(draw);CRO.observe(svg)}
 
 /* history view */
 function renderHist(){const ss=logged().sort((a,b)=>b.start-a.start);accent(DAYS[V.day-1]);
 HERO.innerHTML=`<div class="hx"><h1>Istorija</h1><p class="meta">${ss.length?ss.length+' '+pl(ss.length,'trening','treninga','treninga')+' · prvi '+dshort(ss[ss.length-1].start):'Još nema treninga'}</p></div>`;
 MAIN.innerHTML=ss.length?ss.map(s=>{const D=DAYS[s.day-1],n=nDone(s),dur=s.end?Math.max(1,Math.round((s.end-s.start)/60000)):0;
-const body=D.ex.filter(e=>done(s,e.id).length).map(e=>`<div><span>${esc(e.name)}</span><span>${done(s,e.id).map(x=>fmt(x.w)+'×'+x.r).join(' · ')}</span></div>`).join('');
+const body=D.ex.filter(e=>done(s,e.id).length).map(e=>{const prs=prObjs(e.id);return `<div><span>${esc(e.name)}</span><span>${done(s,e.id).map(x=>prs.has(x)?`<b class="prt">${fmt(x.w)}×${x.r}</b>`:fmt(x.w)+'×'+x.r).join(' · ')}</span></div>`}).join('');
 return `<details class="hs"><summary><span class="pd" style="background:${D.c};color:${D.k}">${D.n}</span><span><span class="hn">${D.t} · ${D.v}</span><span class="hm">${dlong(s.start)}${s.id===S.active?' · u toku':dur?' · '+dur+' min':''}</span></span><span class="r"><b>${n}</b>${pl(n,'set','seta','setova')}</span></summary><div class="hb">${body}<button class="del" data-del="${esc(s.id)}">Obriši ovaj trening</button></div></details>`}).join(''):`<div class="box">Završeni treninzi se pojavljuju ovdje, sa svim setovima.</div>`}
 async function delSession(id){if(!await ask('Obrisati trening?','Ovo se ne može vratiti.','Obriši',true))return;S.sessions=S.sessions.filter(s=>s.id!==id);if(S.active===id){S.active=null;S.timer=null}save();render();toast('Trening je obrisan')}
 
 /* sheet, dialog, toast */
-function openSheet(html,D){const sh=$('#sheet');if(D)accent(D,sh);else sh.removeAttribute('style');$('#sc').innerHTML=html;sh.hidden=false;sh.querySelector('.shp').scrollTop=0;document.body.style.overflow='hidden'}
+function openSheet(html,D){const sh=$('#sheet');if(CRO){CRO.disconnect();CRO=null}if(D)accent(D,sh);else sh.removeAttribute('style');$('#sc').innerHTML=html;sh.hidden=false;sh.querySelector('.shp').scrollTop=0;document.body.style.overflow='hidden'}
 function closeSheet(){$('#sheet').hidden=true;$('#sc').innerHTML='';document.body.style.overflow='';if(CRO){CRO.disconnect();CRO=null}}
 function ask(title,text,ok,danger){return new Promise(res=>{const d=$('#dlg'),y=$('#dy'),n=$('#dn');$('#dt').textContent=title;$('#dx').textContent=text;y.textContent=ok||'U redu';y.className='btn'+(danger?' danger':'');d.hidden=false;y.focus();const end=v=>{d.hidden=true;y.onclick=n.onclick=null;res(v)};y.onclick=()=>end(true);n.onclick=()=>end(false)})}
 let TT;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(TT);TT=setTimeout(()=>t.classList.remove('on'),2600)}
@@ -422,7 +460,8 @@ function alarm(){if(S.set.sound)beep();try{navigator.vibrate&&navigator.vibrate(
 function runShortcut(sec){try{location.href='shortcuts://run-shortcut?name='+encodeURIComponent(S.set.scName||'Odmor')+'&input=text&text='+sec}catch(e){}}
 function startRest(sec,label){S.timer={end:Date.now()+sec*1000,dur:sec,label,fired:false};save();tick();if(S.set.sc)runShortcut(sec)}
 function adj(d){const t=S.timer;if(!t)return;if(t.end<=Date.now()){if(d<0)return;t.end=Date.now()+d*1000;t.dur=d;t.fired=false}else{t.end=Math.max(Date.now()+1000,t.end+d*1000);t.dur=Math.max(1,t.dur+d)}save();tick()}
-function tick(){const t=S.timer,bar=$('#rest');if(!t){if(!bar.hidden){bar.hidden=true;document.body.classList.remove('resting')}return}
+function tick(){const du=document.getElementById('dur');if(du){const a=active();if(a)du.lastElementChild.textContent=fdur(Date.now()-a.start)}
+const t=S.timer,bar=$('#rest');if(!t){if(!bar.hidden){bar.hidden=true;document.body.classList.remove('resting')}return}
 bar.hidden=false;document.body.classList.add('resting');const rem=(t.end-Date.now())/1000;
 if(rem<=0){if(!t.fired){t.fired=true;save();if(rem>-4)alarm()}bar.classList.add('over');$('#rt').textContent='0:00';$('#rl1').textContent='Odmor gotov';$('#rl2').textContent='Sljedeći set';$('#rf').style.width='0';if(rem<-90){S.timer=null;save();tick()}}
 else{bar.classList.remove('over');$('#rt').textContent=mmss(rem);$('#rl1').textContent='Odmor';$('#rl2').textContent=t.label;$('#rf').style.width=Math.min(100,rem/t.dur*100)+'%'}}
@@ -436,6 +475,11 @@ function openSettings(){openSheet(`<h2 class="st">Podešavanja</h2>
 <label class="opt"><span>Ekran ostaje upaljen tokom treninga</span><input type="checkbox" class="sw" id="o-wake"></label>
 <label class="opt"><span>Velike vježbe, sekunde<small>Potisci, zgibovi, propadanja, veslanja</small></span><input class="in" id="o-rc" inputmode="numeric"></label>
 <label class="opt"><span>Izolacija, sekunde<small>Pregibi, razvlačenja, ekstenzije</small></span><input class="in" id="o-ri" inputmode="numeric"></label></div>
+<p class="sec">Prijedlog težine</p><div class="grp">
+<label class="opt"><span>Predlaži veću težinu<small>Kad prošli put svi setovi dođu do gornje granice ponavljanja.</small></span><input type="checkbox" class="sw" id="o-sug"></label>
+<label class="opt"><span>Korak za šipku, kg</span><input class="in" id="o-ib" inputmode="decimal"></label>
+<label class="opt"><span>Korak za bučice, kg</span><input class="in" id="o-id" inputmode="decimal"></label>
+<label class="opt"><span>Korak za sajlu i mašinu, kg<small>Za jednu vježbu ga mijenjaš preko olovke na njenoj kartici.</small></span><input class="in" id="o-im" inputmode="decimal"></label></div>
 <p class="sec">Alarm i kad je telefon zaključan</p><div class="grp">
 <label class="opt"><span>Pokreni tajmer u aplikaciji Sat<small>Preko prečice iz aplikacije Shortcuts. Zvoni kao alarm i kad je telefon zaključan.</small></span><input type="checkbox" class="sw" id="o-sc"></label>
 <label class="opt"><span>Ime prečice</span><input class="in w" id="o-scn" autocomplete="off"></label>
@@ -453,20 +497,31 @@ g('o-wake').onchange=e=>{S.set.wake=e.target.checked;S.set.wake?wake():unwake();
 g('o-sc').onchange=e=>{S.set.sc=e.target.checked;sv()};
 g('o-scn').onchange=e=>{S.set.scName=e.target.value.trim()||'Odmor';e.target.value=S.set.scName;sv()};
 const sec=(el,k)=>{el.onchange=()=>{const v=num(el.value);if(v>=10&&v<=900)S.set[k]=Math.round(v);el.value=S.set[k];sv()}};sec(g('o-rc'),'restC');sec(g('o-ri'),'restI');
+g('o-sug').checked=S.set.sug;g('o-sug').onchange=e=>{S.set.sug=e.target.checked;sv()};
+const kg=(el,k)=>{el.value=fmt(S.set[k]);el.onchange=()=>{const v=num(el.value);if(v>0&&v<=20)S.set[k]=Math.round(v*100)/100;el.value=fmt(S.set[k]);sv()}};kg(g('o-ib'),'incB');kg(g('o-id'),'incD');kg(g('o-im'),'incM');
 g('o-try').onclick=()=>runShortcut(10);g('o-exp').onclick=exportData;g('o-imp').onclick=()=>$('#imp').click();
-g('o-del').onclick=async()=>{if(!await ask('Obrisati sve podatke?','Svi treninzi i setovi se brišu sa ovog telefona. Ovo se ne može vratiti.','Obriši sve',true))return;S.sessions=[];S.active=null;S.timer=null;save();tick();closeSheet();V.day=1;render();toast('Svi podaci su obrisani')}}
-async function exportData(){const d=new Date(),p=x=>String(x).padStart(2,'0'),name=`trening-kopija-${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}.json`,json=JSON.stringify({app:'trening',v:1,saved:Date.now(),sessions:S.sessions});
+g('o-del').onclick=async()=>{if(!await ask('Obrisati sve podatke?','Svi treninzi, setovi i bilješke se brišu sa ovog telefona. Ovo se ne može vratiti.','Obriši sve',true))return;S.sessions=[];S.active=null;S.timer=null;S.notes={};S.steps={};S.nx=null;save();tick();closeSheet();V.day=1;render();toast('Svi podaci su obrisani')}}
+function openNote(id){const e=EX[id],q=EQ[id],def=S.set[INC[q]],D=DAYS[(e.days.includes(V.day)?V.day:e.days[0])-1];
+openSheet(`<h2 class="st">${esc(e.name)}</h2><p class="mu">Bilješka se prikazuje na vježbi svaki put, npr. podešavanje sjedišta ili hvat.</p>
+<label class="sr" for="n-txt">Bilješka</label><textarea class="ta" id="n-txt" maxlength="200" rows="3" placeholder="npr. sjedište na 4, uski hvat, sajla na 2. rupi"></textarea>
+<p class="sec">Prijedlog težine</p><div class="grp"><label class="opt"><span>Korak povećanja, kg<small>Zadano za ${EQN[q]}: ${fmt(def)} kg</small></span><input class="in" id="n-step" inputmode="decimal"></label></div>
+<div class="acts" style="margin-top:18px"><button class="btn ghost" data-close>Otkaži</button><button class="btn" id="n-save">Sačuvaj</button></div>`,D);
+const t=$('#n-txt'),s=$('#n-step');t.value=S.notes[id]||'';s.value=fmt(stepFor(id));
+$('#n-save').onclick=()=>{const v=t.value.trim().slice(0,200);if(v)S.notes[id]=v;else delete S.notes[id];const st=num(s.value);if(st!=null&&st>0&&st<=20&&st!==def)S.steps[id]=Math.round(st*100)/100;else delete S.steps[id];save();closeSheet();render();toast(v?'Bilješka je sačuvana':'Sačuvano')}}
+async function exportData(){const d=new Date(),p=x=>String(x).padStart(2,'0'),name=`trening-kopija-${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}.json`,json=JSON.stringify({app:'trening',v:1,saved:Date.now(),sessions:S.sessions,notes:S.notes,steps:S.steps});
 try{const f=new File([json],name,{type:'application/json'});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:name});return}}catch(e){if(e&&e.name==='AbortError')return}
 try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([json],{type:'application/json'}));a.download=name;document.body.appendChild(a);a.click();a.remove();toast('Kopija je sačuvana')}catch(e){try{await navigator.clipboard.writeText(json);toast('Kopija je u međuspremniku')}catch(e2){toast('Kopiju nije moguće sačuvati ovdje')}}}
 function cleanSets(o){const r={};for(const k in o){if(!EX[k]||!Array.isArray(o[k]))continue;r[k]=o[k].map(x=>x&&typeof x==='object'?{w:+x.w||0,r:Math.round(+x.r||0),done:!!x.done,t:+x.t||0}:null)}return r}
 $('#imp').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const j=JSON.parse(await f.text()),arr=Array.isArray(j)?j:j.sessions;if(!Array.isArray(arr))throw 0;const have=new Set(S.sessions.map(s=>s.id));let n=0;
 for(const s of arr)if(s&&typeof s.id==='string'&&s.id.length<40&&[1,2,3,4].includes(s.day)&&typeof s.start==='number'&&s.sets&&typeof s.sets==='object'&&!have.has(s.id)){S.sessions.push({id:s.id,day:s.day,start:s.start,end:+s.end||s.start,sets:cleanSets(s.sets)});have.add(s.id);n++}
+const jn=obj(j&&j.notes),js=obj(j&&j.steps);for(const k in jn)if(EX[k]&&typeof jn[k]==='string'&&!S.notes[k])S.notes[k]=jn[k].slice(0,200);for(const k in js){const v=+js[k];if(EX[k]&&v>0&&v<=20&&S.steps[k]==null)S.steps[k]=v}
 save();closeSheet();render();toast(n?`Učitano: ${n} ${pl(n,'trening','treninga','treninga')}`:'U fajlu nema novih treninga')}catch(err){toast('Fajl nije ispravna kopija')}});
 
 /* wiring */
 function render(){document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-current',b.dataset.tab===V.tab?'page':'false'));if(V.tab==='t')renderTrain();else if(V.tab==='p')renderProg();else renderHist()}
 document.addEventListener('click',e=>{const t=e.target.closest('button,[data-close]');if(!t)return;const ds=t.dataset;
 if('close' in ds){closeSheet();return}
+if(ds.note){openNote(ds.note);return}
 if(ds.day){V.day=+ds.day;V.train=true;renderTrain();return}
 if('train' in ds){V.train=true;renderTrain();return}
 if(ds.setnx){S.nx=+ds.setnx;save();renderTrain();toast('Dan '+S.nx+' je sada sljedeći po redu');return}
