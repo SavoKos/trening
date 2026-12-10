@@ -53,6 +53,16 @@ h1{font:700 56px/1 var(--disp);margin:0;letter-spacing:-.01em}
 .setnx{flex:none;min-height:44px;padding:0 16px;border-radius:999px;background:rgba(255,255,255,.12);color:#f4f4f6;font-size:14px;font-weight:650}
 .setnx:active{background:rgba(255,255,255,.2)}
 .prog .why{flex:1;overflow:hidden;text-overflow:ellipsis}
+.sec.first{margin-top:0}
+.wk{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:0 0 14px}
+.wd{display:flex;flex-direction:column;align-items:center;gap:1px;padding:8px 0 10px;border-radius:14px}
+.wd span{font-size:13px;color:var(--mu);line-height:1.2}
+.wd b{font:700 20px/1.1 var(--disp)}
+.wd .p{width:30px;height:30px;margin-top:5px;border-radius:50%;display:grid;place-items:center;font:700 17px/1 var(--disp);box-shadow:inset 0 -2px 0 rgba(0,0,0,.25)}
+.wd .p svg{width:16px;height:16px}
+.wd .p.r{background:transparent;color:var(--mu);box-shadow:none;border:1.5px dashed var(--ln)}
+.wd.td{background:var(--sf)}
+.wd.td span{color:var(--ink);font-weight:650}
 .track{flex:1;height:6px;border-radius:3px;background:rgba(255,255,255,.13);overflow:hidden}
 .track i{display:block;height:100%;background:var(--c);border-radius:3px;transition:width .35s}
 .figs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:18px}
@@ -267,7 +277,7 @@ const load=()=>{try{const t=localStorage.getItem(KEY);return t?JSON.parse(t):nul
 const raw=load()||{};
 const S={sessions:Array.isArray(raw.sessions)?raw.sessions:[],active:raw.active||null,timer:raw.timer||null,set:Object.assign({},DEF,raw.set||{}),inst:!!raw.inst,nx:[1,2,3,4].includes(raw.nx)?raw.nx:null};
 const save=()=>{const t=JSON.stringify(S);try{localStorage.setItem(KEY,t)}catch(e){MEM=JSON.parse(t)}};
-const V={tab:'t',day:1};
+const V={tab:'t',day:1,train:false,date:0};
 const $=s=>document.querySelector(s),HERO=$('#hero'),MAIN=$('#main');
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=n=>String(Math.round(n*100)/100).replace('.',',');
@@ -302,8 +312,8 @@ function verdict(now,prev){let u=0,d=0;now.forEach((x,i)=>{const r=delta(x,prev[
 const VT={up:'Bolje',eq:'Isto',dn:'Slabije',nw:'Prvi put'};
 
 /* training view */
-function plate(D,roll){const P=(a,r,c)=>{const q=a*Math.PI/180;return (c+r*Math.cos(q)).toFixed(1)+' '+(c+r*Math.sin(q)).toFixed(1)};let bolts='';for(let i=0;i<6;i++){const q=(i*60+30)*Math.PI/180;bolts+=`<circle cx="${(100+25*Math.cos(q)).toFixed(1)}" cy="${(100+25*Math.sin(q)).toFixed(1)}" r="2.6" fill="#858b94"/>`}
-return `<svg class="plate${roll?' roll':''}" viewBox="0 0 200 200" aria-hidden="true"><circle cx="107" cy="109" r="95" fill="#000" opacity=".45"/><circle cx="100" cy="100" r="96" fill="${D.d}"/><circle cx="97" cy="97" r="92" fill="${D.c}"/><path d="M${P(192,86,97)} A86 86 0 0 1 ${P(262,86,97)}" fill="none" stroke="${D.l}" stroke-width="3" stroke-linecap="round"/><circle cx="100" cy="100" r="72" fill="none" stroke="${D.d}" stroke-width="3"/><circle cx="99" cy="99" r="69" fill="none" stroke="${D.l}" stroke-width="1" opacity=".55"/><text x="100" y="160" text-anchor="middle" fill="${D.k}" opacity=".92" font-family="Barlow Condensed,system-ui,sans-serif" font-weight="700" font-size="15">DAN ${D.n}</text><circle cx="101.5" cy="101.5" r="36" fill="#5f656e"/><circle cx="99.5" cy="99.5" r="35" fill="#c9cdd3"/><circle cx="100" cy="100" r="31" fill="none" stroke="#eceef1" stroke-width="1.2"/>${bolts}<circle cx="100" cy="100" r="14" fill="#151517"/><path d="M${P(15,14,100)} A14 14 0 0 1 ${P(80,14,100)}" fill="none" stroke="#9aa0a8" stroke-width="2"/></svg>`}
+function plate(D,roll,label){const P=(a,r,c)=>{const q=a*Math.PI/180;return (c+r*Math.cos(q)).toFixed(1)+' '+(c+r*Math.sin(q)).toFixed(1)};let bolts='';for(let i=0;i<6;i++){const q=(i*60+30)*Math.PI/180;bolts+=`<circle cx="${(100+25*Math.cos(q)).toFixed(1)}" cy="${(100+25*Math.sin(q)).toFixed(1)}" r="2.6" fill="#858b94"/>`}
+return `<svg class="plate${roll?' roll':''}" viewBox="0 0 200 200" aria-hidden="true"><circle cx="107" cy="109" r="95" fill="#000" opacity=".45"/><circle cx="100" cy="100" r="96" fill="${D.d}"/><circle cx="97" cy="97" r="92" fill="${D.c}"/><path d="M${P(192,86,97)} A86 86 0 0 1 ${P(262,86,97)}" fill="none" stroke="${D.l}" stroke-width="3" stroke-linecap="round"/><circle cx="100" cy="100" r="72" fill="none" stroke="${D.d}" stroke-width="3"/><circle cx="99" cy="99" r="69" fill="none" stroke="${D.l}" stroke-width="1" opacity=".55"/><text x="100" y="160" text-anchor="middle" fill="${D.k}" opacity=".92" font-family="Barlow Condensed,system-ui,sans-serif" font-weight="700" font-size="15">${label||'DAN '+D.n}</text><circle cx="101.5" cy="101.5" r="36" fill="#5f656e"/><circle cx="99.5" cy="99.5" r="35" fill="#c9cdd3"/><circle cx="100" cy="100" r="31" fill="none" stroke="#eceef1" stroke-width="1.2"/>${bolts}<circle cx="100" cy="100" r="14" fill="#151517"/><path d="M${P(15,14,100)} A14 14 0 0 1 ${P(80,14,100)}" fill="none" stroke="#9aa0a8" stroke-width="2"/></svg>`}
 function card(D,e,cur){const pv=prevFor(e.id,cur),ps=pv?pv.sets:[],arr=(cur&&cur.sets[e.id])||[],dn=arr.filter(x=>x&&x.done);
 let tag='';if(dn.length>=e.sets)tag=pv?`<span class="tag ${verdict(dn,ps)}">${VT[verdict(dn,ps)]}</span>`:'<span class="tag">Gotovo</span>';else if(dn.length)tag=`<span class="tag">${dn.length}/${e.sets}</span>`;
 const hint=pv&&ps.length>=e.sets&&ps.slice(0,e.sets).every(x=>x.r>=e.hi)&&dn.length<e.sets?`<p class="hint">${UP}Prošli put svi setovi na ${e.hi}+ ponavljanja. Povećaj težinu.</p>`:'';
@@ -312,13 +322,32 @@ rows+=`<div class="row${ok?' done':''}" data-i="${i}"><span class="n">${i+1}</sp
 return `<article class="ex" data-ex="${e.id}"><div class="exh"><div><h3>${esc(e.name)}</h3><p class="exm">${e.sets} × ${e.lo}–${e.hi} · odmor ${mmss(rest(e))}${pv?' · prošli put '+dshort(pv.s.start):''}</p></div>${tag}</div><p class="exn">${esc(e.note)}</p>${hint}<div class="sets"><div class="row rh"><span>Set</span><span>Prošli put</span><span>${e.bw?'+kg':'kg'}</span><span>Pon.</span><span></span></div>${rows}</div></article>`}
 let lastPlate=0;
 function accent(D,el){const s=(el||document.documentElement).style;s.setProperty('--c',D.c);s.setProperty('--d',D.d);s.setProperty('--l',D.l);s.setProperty('--k',D.k)}
-function renderTrain(){const D=DAYS[V.day-1],a=active(),cur=a&&a.day===V.day?a:null,nx=a?a.day:nextDay();accent(D);const roll=lastPlate!==D.n;lastPlate=D.n;
+/* rest days: the plan rests 1 day after Dan 2 and 2 days after Dan 4 */
+const REST={1:0,2:1,3:0,4:2},RESTP={n:0,c:'#6b7078',d:'#474b52',l:'#a3a8b0',k:'#ffffff'};
+const MOON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>';
+const mid=t=>{const d=new Date(t);d.setHours(0,0,0,0);return +d};
+const dayDiff=(a,b)=>Math.round((mid(b)-mid(a))/864e5);
+const whenTxt=k=>k===0?'danas':k===1?'sutra':k===2?'prekosutra':'za '+k+' dana';
+function plan7(){const a=active(),L=S.sessions.filter(s=>s.end&&nDone(s)).sort((x,y)=>y.start-x.start)[0],seq=[];let next=nextDay(),r=0;
+if(a&&nDone(a)){seq.push({day:a.day,st:'now'});next=a.day%4+1;r=REST[a.day]}
+else if(L&&dayDiff(L.start,Date.now())===0){seq.push({day:L.day,st:'done'});r=S.nx?0:REST[L.day]}
+else if(L&&!S.nx)r=Math.max(0,REST[L.day]-(dayDiff(L.start,Date.now())-1));
+while(seq.length<7){if(r>0){seq.push({rest:1});r--}else{seq.push({day:next});r=REST[next];next=next%4+1}}return seq}
+function weekStrip(p){const t0=new Date(mid(Date.now()));return `<p class="sec first">Narednih 7 dana</p><div class="wk" role="list">${p.map((x,i)=>{const d=new Date(t0);d.setDate(t0.getDate()+i);const D=x.day?DAYS[x.day-1]:null,w=i?DN[d.getDay()]:'danas',lab=x.rest?'odmor':'Dan '+x.day+(x.st==='done'?', završen':x.st==='now'?', u toku':'');
+return `<div class="wd${i?'':' td'}" role="listitem" aria-label="${w} ${d.getDate()}.: ${lab}"><span>${w}</span><b>${d.getDate()}</b>${x.rest?`<i class="p r">${MOON}</i>`:`<i class="p" style="background:${D.c};color:${D.k}">${x.st==='done'?CK:x.day}</i>`}</div>`}).join('')}</div>`}
+const chipsHTML=(sel,nx)=>`<div class="chips" role="group" aria-label="Izaberi dan">${DAYS.map(d=>`<button class="chip${d.n===nx?' nx':''}" style="--cc:${d.c};--ck:${d.k}" data-day="${d.n}" aria-pressed="${d.n===sel}" aria-label="Dan ${d.n}">${d.n}</button>`).join('')}</div>`;
+function topBoxes(){let h='';if(IOS&&!STANDALONE&&!FRAMED&&!S.inst)h+=`<div class="box inst"><span>Dodaj na početni ekran: u Safariju dodirni <b>Share</b> (kvadrat sa strelicom), pa <b>Add to Home Screen</b>.</span><button class="lnk" id="inst-x">U redu</button></div>`;
+if(FRAMED)h+=`<div class="box">Ovo je pregled. Za trening otvori aplikaciju sa početnog ekrana telefona, tamo se podaci trajno čuvaju.</div>`;return h}
+function renderRest(p){const nx=nextDay(),D=DAYS[nx-1],k=p.findIndex(x=>!x.rest);accent(D);const roll=lastPlate!=='r';lastPlate='r';
+HERO.innerHTML=`${plate(RESTP,roll,'ODMOR')}<div class="hx"><h1>Odmor</h1><p class="sub">Danas je dan odmora</p><p class="meta">Sljedeći: Dan ${D.n}, ${whenTxt(k)}</p></div>${chipsHTML(0,nx)}<div class="prog"><span class="why">${D.t} · ${D.v}</span><button class="setnx" data-train>Ipak treniram danas</button></div>`;
+MAIN.innerHTML=topBoxes()+weekStrip(p)+`<div class="box">Po planu ide jedan dan odmora poslije Dana 2 i dva dana poslije Dana 4. Mišići rastu dok se odmaraš: spavaj 7–9 sati i unesi oko 1,6–2,2 g proteina po kg tjelesne težine.</div>`+RULES}
+function renderTrain(){const p=plan7(),a=active();if(p[0].rest&&!V.train&&!(a&&nDone(a))){renderRest(p);return}
+const D=DAYS[V.day-1],cur=a&&a.day===V.day?a:null,nx=a?a.day:nextDay(),kn=p.findIndex(x=>x.day===nx&&!x.st);accent(D);const roll=lastPlate!==D.n;lastPlate=D.n;
 const tot=D.ex.reduce((s,e)=>s+e.sets,0),dn=cur?D.ex.reduce((s,e)=>s+Math.min(done(cur,e.id).length,e.sets),0):0;
-HERO.innerHTML=`${plate(D,roll)}<div class="hx"><h1>Dan ${D.n}</h1><p class="sub">${D.t} · ${D.v}</p><p class="meta">${D.ex.length} ${pl(D.ex.length,'vježba','vježbe','vježbi')} · ${tot} ${pl(tot,'set','seta','setova')}</p></div><div class="chips" role="group" aria-label="Izaberi dan">${DAYS.map(d=>`<button class="chip${d.n===nx?' nx':''}" style="--cc:${d.c};--ck:${d.k}" data-day="${d.n}" aria-pressed="${d.n===D.n}" aria-label="Dan ${d.n}">${d.n}</button>`).join('')}</div>${!dn&&D.n!==nx&&!(a&&nDone(a))?`<div class="prog"><span class="why">Po redu je Dan ${nx}</span><button class="setnx" data-setnx="${D.n}">Postavi Dan ${D.n} kao sljedeći</button></div>`:`<div class="prog"><div class="track"><i style="width:${tot?dn/tot*100:0}%"></i></div><span>${dn?dn+'/'+tot+' '+pl(tot,'set','seta','setova'):D.n===nx?'sljedeći po redu':'po redu je Dan '+nx}</span></div>`}`;
-let h='';
-if(IOS&&!STANDALONE&&!FRAMED&&!S.inst)h+=`<div class="box inst"><span>Dodaj na početni ekran: u Safariju dodirni <b>Share</b> (kvadrat sa strelicom), pa <b>Add to Home Screen</b>.</span><button class="lnk" id="inst-x">U redu</button></div>`;
-if(FRAMED)h+=`<div class="box">Ovo je pregled. Za trening otvori aplikaciju sa početnog ekrana telefona, tamo se podaci trajno čuvaju.</div>`;
+HERO.innerHTML=`${plate(D,roll)}<div class="hx"><h1>Dan ${D.n}</h1><p class="sub">${D.t} · ${D.v}</p><p class="meta">${D.ex.length} ${pl(D.ex.length,'vježba','vježbe','vježbi')} · ${tot} ${pl(tot,'set','seta','setova')}</p></div>${chipsHTML(D.n,nx)}${!dn&&D.n!==nx&&!(a&&nDone(a))?`<div class="prog"><span class="why">Po redu je Dan ${nx}</span><button class="setnx" data-setnx="${D.n}">Postavi Dan ${D.n} kao sljedeći</button></div>`:`<div class="prog"><div class="track"><i style="width:${tot?dn/tot*100:0}%"></i></div><span>${dn?dn+'/'+tot+' '+pl(tot,'set','seta','setova'):D.n===nx?'sljedeći po redu'+(kn>0?', '+whenTxt(kn):''):'po redu je Dan '+nx}</span></div>`}`;
+let h=topBoxes();
 if(a&&!cur&&nDone(a))h+=`<div class="box">Dan ${a.day} je u toku (${nDone(a)} ${pl(nDone(a),'set','seta','setova')}). <button class="lnk" data-go="${a.day}">Nazad na Dan ${a.day}</button> ili <button class="lnk" data-fin>završi ga</button>.</div>`;
+h+=weekStrip(p);
 if(!logged().length)h+=`<div class="box"><b>Prvi trening.</b> Upiši kilograme i ponavljanja pa štikliraj set. Sljedeći put ih vidiš u koloni „Prošli put“.</div>`;
 else h+=`<p class="tip">Kvačica na praznom setu upisuje isto kao prošli put.</p>`;
 h+=`<p class="tip">Zagrijavanje: 1–2 lakša seta prije prve vježbe.</p>`;
@@ -338,10 +367,10 @@ const s=sessionFor(V.day),arr=s.sets[c.e.id]||(s.sets[c.e.id]=[]);arr[c.i]={w,r:
 const D=DAYS[V.day-1],all=D.ex.every(e=>done(s,e.id).length>=e.sets);
 if(all){S.timer=null;save();tick();toast('Svi setovi su gotovi. Završi trening na dnu.')}else startRest(rest(c.e),c.e.name);
 renderTrain()}
-async function finishFlow(){const a=active();if(!a)return;const n=nDone(a);if(!await ask('Završiti trening?',`Dan ${a.day} · ${n} ${pl(n,'set','seta','setova')} upisano.`,'Završi'))return;const s=finishActive(true);S.timer=null;save();tick();unwake();V.day=nextDay();V.tab='t';render();scrollTo(0,0);if(s)summary(s)}
+async function finishFlow(){const a=active();if(!a)return;const n=nDone(a);if(!await ask('Završiti trening?',`Dan ${a.day} · ${n} ${pl(n,'set','seta','setova')} upisano.`,'Završi'))return;const s=finishActive(true);S.timer=null;save();tick();unwake();V.day=nextDay();V.tab='t';V.train=false;render();scrollTo(0,0);if(s)summary(s)}
 function summary(s){const D=DAYS[s.day-1],n=nDone(s),min=Math.max(1,Math.round((s.end-s.start)/60000));let vol=0;
 const rows=D.ex.map(e=>{const d=done(s,e.id);d.forEach(x=>vol+=x.w*x.r);if(!d.length)return'';const p=prevFor(e.id,s),v=p?verdict(d,p.sets):'nw';return `<li><span>${esc(e.name)}</span><span class="tag ${v}">${VT[v]}</span></li>`}).join('');const N=DAYS[nextDay()-1];
-openSheet(`<h2 class="st">Trening završen</h2><p class="mu">Dan ${D.n} · ${D.t} · ${D.v} · ${dlong(s.start)}</p><div class="fg3"><div><b>${min}</b><span>${pl(min,'minut','minuta','minuta')}</span></div><div><b>${n}</b><span>${pl(n,'set','seta','setova')}</span></div><div><b>${thou(vol)}</b><span>kg ukupno</span></div></div><ul class="hl">${rows}</ul><p class="mu">Sljedeći trening: <b>Dan ${N.n} · ${N.t} · ${N.v}</b></p><button class="btn" data-close>U redu</button>`,D)}
+openSheet(`<h2 class="st">Trening završen</h2><p class="mu">Dan ${D.n} · ${D.t} · ${D.v} · ${dlong(s.start)}</p><div class="fg3"><div><b>${min}</b><span>${pl(min,'minut','minuta','minuta')}</span></div><div><b>${n}</b><span>${pl(n,'set','seta','setova')}</span></div><div><b>${thou(vol)}</b><span>kg ukupno</span></div></div><ul class="hl">${rows}</ul><p class="mu">Sljedeći trening: <b>Dan ${N.n} · ${N.t} · ${N.v}</b>, ${whenTxt(Math.max(1,plan7().findIndex(x=>x.day===N.n&&!x.st)))}</p><button class="btn" data-close>U redu</button>`,D)}
 
 /* progress view */
 function series(id){return logged().sort((a,b)=>a.start-b.start).map(s=>{const d=done(s,id);if(!d.length)return null;let top=d[0];for(const x of d)if(x.w>top.w||(x.w===top.w&&x.r>top.r))top=x;return{t:s.start,w:top.w,r:top.r,reps:d.reduce((a,x)=>a+x.r,0),e1:Math.max(...d.map(x=>x.w*(1+x.r/30))),sets:d}}).filter(Boolean)}
@@ -438,7 +467,8 @@ save();closeSheet();render();toast(n?`Učitano: ${n} ${pl(n,'trening','treninga'
 function render(){document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-current',b.dataset.tab===V.tab?'page':'false'));if(V.tab==='t')renderTrain();else if(V.tab==='p')renderProg();else renderHist()}
 document.addEventListener('click',e=>{const t=e.target.closest('button,[data-close]');if(!t)return;const ds=t.dataset;
 if('close' in ds){closeSheet();return}
-if(ds.day){if(+ds.day!==V.day){V.day=+ds.day;renderTrain()}return}
+if(ds.day){V.day=+ds.day;V.train=true;renderTrain();return}
+if('train' in ds){V.train=true;renderTrain();return}
 if(ds.setnx){S.nx=+ds.setnx;save();renderTrain();toast('Dan '+S.nx+' je sada sljedeći po redu');return}
 if(ds.go){V.day=+ds.go;V.tab='t';render();return}
 if(ds.tab){if(ds.tab!==V.tab){V.tab=ds.tab;render();scrollTo(0,0)}return}
@@ -451,8 +481,8 @@ document.addEventListener('input',e=>{if(e.target.matches('.row .in'))draft(e.ta
 document.addEventListener('change',e=>{if(e.target.matches('.row .in'))settle(e.target.closest('.row'))});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#sheet').hidden)closeSheet();if(e.key==='Enter'&&e.target.matches('.row .in')){e.preventDefault();if(e.target.classList.contains('kg'))e.target.closest('.row').querySelector('.re').focus();else e.target.blur()}});
 document.addEventListener('pointerdown',()=>{if(AC&&AC.state!=='running')unlockAudio()},{passive:true});
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){if(autoFinish()){V.day=nextDay();render()}tick();wake()}});
-autoFinish();V.day=active()?active().day:nextDay();render();tick();setInterval(tick,250);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){const fin=autoFinish(),nd=mid(Date.now())!==V.date;if(fin||nd){V.date=mid(Date.now());V.train=false;V.day=active()?active().day:nextDay();render()}tick();wake()}});
+autoFinish();V.date=mid(Date.now());V.day=active()?active().day:nextDay();render();tick();setInterval(tick,250);
 if(!FRAMED&&'serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 }
