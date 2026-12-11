@@ -1,5 +1,5 @@
 // Offline cache: app shell first from cache, refreshed in the background.
-const CACHE = 'trening-v9';
+const CACHE = 'trening-v10';
 const CORE = ['./', 'index.html', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {

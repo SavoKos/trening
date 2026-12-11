@@ -272,6 +272,7 @@ details.rules b{color:var(--ink)}
 .btn.pl{margin-top:12px}
 .xs{display:inline-flex;align-items:center;gap:6px;min-height:44px;margin-top:4px;font-size:15px;font-weight:600;color:light-dark(var(--d),var(--c))}
 .xs svg{width:17px;height:17px}
+.xs.sn{margin:-6px 0 6px}
 .eb .xs{margin-top:0}
 .row.xtra .n{color:light-dark(var(--d),var(--c))}
 .ex{scroll-margin-top:12px}
@@ -392,8 +393,8 @@ let SWR=null,PS=S.timer&&!S.timer.fired?S.timer.end:0,PV=0,WT=0;
 const store=()=>{const t=JSON.stringify(S);try{localStorage.setItem(KEY,t)}catch(e){MEM=JSON.parse(t)}};
 /* the weekly report follows every change, a few seconds later so typing does not send a request per key */
 const save=()=>{store();pushSync();clearTimeout(WT);WT=setTimeout(weekSync,3000)};
-/* open: finished exercises opened again (training id + exercise); desc: exercises showing the plan's description */
-const V={tab:'t',day:1,train:false,date:0,open:new Set(),desc:new Set()};
+/* open: finished exercises opened again (training id + exercise); desc: exercise → description opened or closed with a tap */
+const V={tab:'t',day:1,train:false,date:0,open:new Set(),desc:new Map()};
 const $=s=>document.querySelector(s),HERO=$('#hero'),MAIN=$('#main');
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=n=>String(Math.round(n*100)/100).replace('.',',');
@@ -508,7 +509,7 @@ let tag='';if(dn.length>=e.sets)tag=dn.some(x=>prs.has(x))?'<span class="tag pr"
 const hint=top&&dn.length<e.sets?`<p class="hint">${UP}<span>Prošli put svi setovi na ${e.hi}+ ponavljanja. ${up?`Prijedlog za danas: +${fmt(st)} kg.`:'Povećaj težinu.'}</span></p>`:'';
 const note=S.notes[e.id]?`<p class="unote">${NOTE}<span>${esc(S.notes[e.id])}</span></p>`:'',slot=e.slot||e.id,stl=!top&&!dn.length?stallBox(e.id,true):'';
 /* the plan's description shows the first time; after that a tap on the name opens it */
-const dsc=!e.slot&&!!e.note,dOpen=dsc&&(!pv||V.desc.has(e.id));
+const dsc=!e.slot&&!!e.note,dOpen=dsc&&(V.desc.has(e.id)?V.desc.get(e.id):!pv);
 const sub=e.slot?`<p class="swp">${SWAP}<span>Zamjena za ${esc(e.slotName)}${S.swap[slot]&&S.swap[slot].keep?', stalno':''}</span><button class="lnk" data-unswap="${slot}">Vrati po planu</button></p>`:dOpen?`<p class="exn">${esc(e.note)}</p>`:'';
 /* an exercise with every set done folds into one line, so the next one moves up; a tap opens it again */
 const fin=!!cur&&dn.length>=n,key=cur?cur.id+':'+e.id:'',open=fin&&V.open.has(key);
@@ -522,7 +523,7 @@ return `<article class="ex" data-ex="${e.id}"><div class="exh"><div><h3>${dsc?`<
 /* one card again in place: open or fold a finished exercise, show or hide its description */
 function redrawCard(id){const el=MAIN.querySelector(`.ex[data-ex="${id}"]`),D=DAYS[V.day-1],e=slots(D).find(x=>x.id===id);if(!el||!e)return;const a=active(),t=document.createElement('div');t.innerHTML=card(D,e,a&&a.day===V.day?a:null);el.replaceWith(t.firstElementChild);return MAIN.querySelector(`.ex[data-ex="${id}"]`)}
 function toggleCard(id){const a=active();if(!a)return;const k=a.id+':'+id;if(V.open.has(k))V.open.delete(k);else V.open.add(k);const el=redrawCard(id);if(el){const b=el.querySelector('[data-exp]');if(b)b.focus();const r=el.getBoundingClientRect();if(r.top<0)el.scrollIntoView({block:'start'})}}
-function toggleDesc(id){if(V.desc.has(id))V.desc.delete(id);else V.desc.add(id);const el=redrawCard(id),b=el&&el.querySelector('[data-desc]');if(b)b.focus()}
+function toggleDesc(id){const b0=MAIN.querySelector(`[data-desc="${id}"]`);V.desc.set(id,!(b0&&b0.getAttribute('aria-expanded')==='true'));const el=redrawCard(id),b=el&&el.querySelector('[data-desc]');if(b)b.focus()}
 let lastPlate=0;
 function accent(D,el){const s=(el||document.documentElement).style;s.setProperty('--c',D.c);s.setProperty('--d',D.d);s.setProperty('--l',D.l);s.setProperty('--k',D.k)}
 /* rest days: the plan rests 1 day after Dan 2 and 2 days after Dan 4 */
@@ -550,16 +551,17 @@ const SL=slots(D),tot=D.ex.reduce((s,e)=>s+e.sets,0),dn=cur?SL.reduce((s,e)=>s+M
 HERO.innerHTML=`${plate(D,roll)}<div class="hx"><h1>Dan ${D.n}</h1><p class="sub">${D.t} · ${D.v}</p><p class="meta">${D.ex.length} ${pl(D.ex.length,'vježba','vježbe','vježbi')} · ${tot} ${pl(tot,'set','seta','setova')}</p></div>${chipsHTML(D.n,nx)}${!dn&&D.n!==nx&&!(a&&nDone(a))?`<div class="prog"><span class="why">Po redu je Dan ${nx}</span><button class="setnx" data-setnx="${D.n}">Postavi Dan ${D.n} kao sljedeći</button></div>`:`<div class="prog"><div class="track"><i style="width:${tot?dn/tot*100:0}%"></i></div><span>${dn?dn+'/'+tot+' '+pl(tot,'set','seta','setova'):D.n===nx?'sljedeći po redu'+(kn>0?', '+whenTxt(kn):''):'po redu je Dan '+nx}</span>${cur&&dn?`<span class="dur" id="dur" aria-label="Trajanje treninga">${CLOCK}<span>${fdur(Date.now()-cur.start)}</span></span>`:''}</div>`}`;
 let h=topBoxes();
 if(a&&!cur&&nDone(a))h+=`<div class="box">Dan ${a.day} je u toku (${nDone(a)} ${pl(nDone(a),'set','seta','setova')}). <button class="lnk" data-go="${a.day}">Nazad na Dan ${a.day}</button> ili <button class="lnk" data-fin>završi ga</button>.</div>`;
-h+=weekStrip(p);
+/* the first exercise comes right under the header: the next 7 days are on a rest day and in Napredak, the tips only for the first trainings */
+const nf=logged().filter(s=>s.id!==S.active).length;
 if(!logged().length)h+=`<div class="box"><b>Prvi trening.</b> Upiši kilograme i ponavljanja pa štikliraj set. Sljedeći put ih vidiš u koloni „Prošli put“.</div>`;
-else h+=`<p class="tip">Kvačica na praznom setu upisuje sivi broj: isto kao prošli put, ili prijedlog u boji kad je vrijeme za veću težinu.</p>`;
-h+=`<p class="tip">Zagrijavanje: 1–2 lakša seta prije prve vježbe.</p>`;
+else if(nf<4)h+=`<p class="tip">Kvačica na praznom setu upisuje sivi broj: isto kao prošli put, ili prijedlog u boji kad je vrijeme za veću težinu. Dodir na naziv vježbe pokazuje njen opis.</p>`;
+if(nf<4)h+=`<p class="tip">Zagrijavanje: 1–2 lakša seta prije prve vježbe.</p>`;
 /* the note of the last training of this day (e.g. a sore shoulder), then this training's own note */
 const pn=S.sessions.filter(s=>s.day===D.n&&s!==cur&&s.note&&nDone(s)).sort((x,y)=>y.start-x.start)[0];
 if(pn)h+=`<p class="unote">${NOTE}<span><small>Prošli Dan ${D.n}, ${dlong(pn.start)}</small>${esc(pn.note)}</span></p>`;
 const busy=a&&!cur&&nDone(a);/* another day in progress: a note here would end it */
 if(cur&&cur.note)h+=`<div class="unote sn">${NOTE}<span><small>Bilješka uz današnji trening</small>${esc(cur.note)}</span><button class="lnk" data-snote>Uredi</button></div>`;
-else if(!busy)h+=`<button class="btn ghost addh" data-snote>${NOTE}Bilješka uz trening</button>`;
+else if(!busy)h+=`<button class="xs sn" data-snote>${NOTE}Bilješka uz trening</button>`;
 h+=SL.map(e=>card(D,e,cur)).join('');
 if(cur&&dn)h+=`<button class="btn" id="fin">Završi trening</button>`;
 h+=`<button class="btn ghost addh pl" data-plan="${D.n}">${PEN}Uredi plan za Dan ${D.n}</button>`;
@@ -637,7 +639,7 @@ const out=e=>!e.days.length&&(series(e.id).length||Object.keys(EX).some(a=>EX[a]
 const gl=Object.keys(S.goals).filter(id=>EX[id]).map(id=>{const g=goalInfo(id);return `<button class="xr gr${g.ok?' ok':''}" data-open="${id}"><span><span class="xn">${esc(EX[id].name)}</span><span class="xm">${g.ok?'Dostignut: '+gfmt(g.G.v,g.G.u):gfmt(g.cur,g.G.u)+' od '+gfmt(g.G.v,g.G.u)+' · '+(g.soon||'još '+gfmt(g.left,g.G.u))}</span></span><span class="mb" aria-hidden="true"><i style="width:${g.pct}%"></i></span></button>`}).join('');
 const goals=gl?`<p class="sec">Ciljevi</p>${gl}`:'';
 const sum=o=>Object.values(o).reduce((a,b)=>a+b,0),nm=new Date(mon);nm.setDate(mon.getDate()+7);const pm=new Date(mon);pm.setDate(mon.getDate()-7);const wc=weekSets(+mon,+nm),tp=sum(weekSets(+pm,+mon));
-const week=`<p class="sec first">Ova sedmica, setovi po mišiću</p><div class="mw">${MUN.map(([k,n])=>`<div class="mr${PLAN[k]&&wc[k]>=PLAN[k]?' ok':''}"><span>${n}</span><span class="mb" aria-hidden="true"><i style="width:${PLAN[k]?Math.min(100,wc[k]/PLAN[k]*100):0}%"></i></span><b aria-label="${wc[k]} od ${PLAN[k]} setova">${wc[k]}<small>/${PLAN[k]}</small></b></div>`).join('')}</div><p class="mu">Ukupno ${sum(wc)} od ${sum(PLAN)} setova po planu${tp?', prošle sedmice '+tp:''}. Sedmica počinje u ponedjeljak.</p>`;
+const week=weekStrip(plan7())+`<p class="sec">Ova sedmica, setovi po mišiću</p><div class="mw">${MUN.map(([k,n])=>`<div class="mr${PLAN[k]&&wc[k]>=PLAN[k]?' ok':''}"><span>${n}</span><span class="mb" aria-hidden="true"><i style="width:${PLAN[k]?Math.min(100,wc[k]/PLAN[k]*100):0}%"></i></span><b aria-label="${wc[k]} od ${PLAN[k]} setova">${wc[k]}<small>/${PLAN[k]}</small></b></div>`).join('')}</div><p class="mu">Ukupno ${sum(wc)} od ${sum(PLAN)} setova po planu${tp?', prošle sedmice '+tp:''}. Sedmica počinje u ponedjeljak.</p>`;
 const evs=Object.keys(EX).flatMap(id=>{const m=new Map();prList(id).forEach(v=>m.set(v.s.id,Object.assign({id},v)));return[...m.values()]}).sort((a,b)=>(b.s.start-a.s.start)||((b.x.t||0)-(a.x.t||0))).slice(0,6);
 const recs=evs.length?`<p class="sec">Zadnji rekordi</p><ul class="hl rec">${evs.map(v=>`<li><span>${esc(EX[v.id].name)}<small>${dshort(v.s.start)}</small></span><b class="prt">${fset(v.x)}</b></li>`).join('')}</ul>`:'';
 MAIN.innerHTML=(ss.length?'':`<div class="box">Kad upišeš prve setove, ovdje vidiš napredak svake vježbe. Dodirni vježbu za grafikon, a cilj postavi preko bilješke vježbe.</div>`)+week+goals+recs+grp('Grudi + leđa',e=>[1,3].includes(e.days[0]))+grp('Ruke + ramena',e=>[2,4].includes(e.days[0]))+grp('Van plana',out)}
