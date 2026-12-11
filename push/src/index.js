@@ -52,40 +52,68 @@ export class Pusher extends DurableObject {
       await st.deleteAll();
       return 'ok';
     }
-    // requests can arrive out of order: only the newest one counts
+    // one pending message per kind; an app version without kind means the rest timer
+    const kind = KINDS[b.kind] ? b.kind : 'rest';
+    // requests can arrive out of order: only the newest one of a kind counts
     const v = Number(b.v) || 0;
-    if (v < ((await st.get('v')) || 0)) return 'ok';
-    await st.put('v', v);
+    if (v < ((await st.get('v:' + kind)) || 0)) return 'ok';
+    await st.put('v:' + kind, v);
+    await st.delete(['v', 'msg']); // keys of the first version, which had only the rest timer
     if (path === '/cancel') {
-      await st.deleteAlarm();
-      await st.delete('msg');
+      await st.delete('m:' + kind);
+      await this.reschedule();
       return 'ok';
     }
     const at = Number(b.at), now = Date.now();
-    if (!(at > now - 5000 && at < now + 3600e3)) return 'bad time';
-    await st.put('msg', {
+    if (!(at > now - 5000 && at < now + KINDS[kind].ahead)) return 'bad time';
+    await st.put('m:' + kind, {
       at,
       title: String(b.title || 'Trening').slice(0, 80),
-      body: String(b.body || '').slice(0, 160),
+      body: String(b.body || '').slice(0, 200),
+      tries: 0,
     });
-    await st.setAlarm(Math.max(at, now));
+    await this.reschedule();
     return 'ok';
+  }
+
+  // the single alarm of this object rings for the earliest pending message
+  async reschedule() {
+    const st = this.ctx.storage;
+    let next = Infinity;
+    for (const m of (await st.list({ prefix: 'm:' })).values()) next = Math.min(next, m.due || m.at);
+    if (next === Infinity) await st.deleteAlarm();
+    else await st.setAlarm(Math.max(next, Date.now()));
   }
 
   async alarm() {
     const st = this.ctx.storage;
-    const [sub, msg] = [await st.get('sub'), await st.get('msg')];
-    if (!sub || !msg) return;
-    // a rest alarm more than a minute late is no use any more
-    if (Date.now() - msg.at > 60000) { await st.delete('msg'); return; }
-    const res = await sendPush(this.env, sub, JSON.stringify({ title: msg.title, body: msg.body, at: msg.at }));
-    // visible with `npx wrangler tail`; only the push service's status and reason, never the subscription
-    if (!res.ok) console.log('push failed', res.status, (await res.text()).slice(0, 200));
-    if (res.status === 404 || res.status === 410) { await st.deleteAll(); return; } // the phone dropped this subscription
-    if (res.status === 429 || res.status >= 500) throw new Error('push service ' + res.status); // alarms retry on their own
-    await st.delete('msg');
+    const sub = await st.get('sub');
+    const now = Date.now();
+    for (const [key, m] of await st.list({ prefix: 'm:' })) {
+      if ((m.due || m.at) > now + 250) continue;
+      const kind = key.slice(2), K = KINDS[kind] || KINDS.rest;
+      if (!sub || now - m.at > K.late) { await st.delete(key); continue; } // too late to be any use
+      const res = await sendPush(this.env, sub, JSON.stringify({ title: m.title, body: m.body, at: m.at, tag: K.tag }));
+      // visible with `npx wrangler tail`; only the push service's status and reason, never the subscription
+      if (!res.ok) console.log('push failed', kind, res.status, (await res.text()).slice(0, 200));
+      if (res.status === 404 || res.status === 410) { await st.deleteAll(); await st.deleteAlarm(); return; } // the phone dropped this subscription
+      if ((res.status === 429 || res.status >= 500) && m.tries < 3) {
+        m.tries++;
+        m.due = now + 5000 * m.tries;
+        await st.put(key, m);
+      } else await st.delete(key);
+    }
+    await this.reschedule();
   }
 }
+
+// kinds of message: how far ahead they may be set, how late they may still go out, and the notification tag
+// (a newer notification of the same tag replaces the older one on the phone)
+const KINDS = {
+  rest: { ahead: 3600e3, late: 60e3, tag: 'odmor' },
+  test: { ahead: 3600e3, late: 60e3, tag: 'proba' },
+  week: { ahead: 8 * 86400e3, late: 6 * 3600e3, tag: 'sedmica' },
+};
 
 function b64uLen(s) {
   try { return typeof s === 'string' ? b64uDecode(s).length : 0; } catch { return 0; }

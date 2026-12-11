@@ -1,5 +1,5 @@
 // Offline cache: app shell first from cache, refreshed in the background.
-const CACHE = 'trening-v7';
+const CACHE = 'trening-v8';
 const CORE = ['./', 'index.html', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {
@@ -14,14 +14,15 @@ self.addEventListener('activate', e => {
   );
 });
 
-// "Rest is over" from the push server (push/): shown also when the app is in the background or the phone is locked.
+// Notifications from the push server (push/): rest over, the weekly report, the test.
+// Shown also when the app is in the background or the phone is locked.
 // iOS requires every push to show a notification; the same tag replaces an older one instead of piling up.
 self.addEventListener('push', e => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch (err) {}
   e.waitUntil(self.registration.showNotification(d.title || 'Odmor gotov', {
     body: d.body || '',
-    tag: 'odmor',
+    tag: d.tag || 'odmor',
     renotify: true,
     icon: 'icon-192.png',
     timestamp: d.at || Date.now(),

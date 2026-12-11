@@ -5,9 +5,11 @@ Web aplikacija za iPhone za plan treninga gornjeg dijela tijela u 4 dana (Dan 1�
 - upis kilograma i ponavljanja za svaki set, uz prikaz šta je urađeno prošli put
 - tajmer za odmor, sa opcionim alarmom preko iOS prečice (Shortcuts) kad je telefon zaključan
 - napredak po vježbi, kalendar treninga i istorija
+- dodatni set mimo plana, bilješka uz trening, ciljevi po vježbi sa procjenom kad ćeš ih dostići
+- plan se mijenja u aplikaciji: setovi, ponavljanja, redoslijed, dodavanje i uklanjanje vježbi
 
 Instalacija: otvori stranicu u Safariju na iPhoneu, pa **Share → Add to Home Screen**.
 
 Podaci se čuvaju samo na telefonu. Kopija se pravi u Podešavanjima aplikacije.
 
-Obavještenje kad istekne odmor (i kad si u drugoj aplikaciji) šalje mali server u `push/` (Cloudflare Workers, besplatni plan). Server zna samo adresu za obavještenja i vrijeme, ne i treninge. Postavljanje: u `push/` pokreni `npm install`, `npx wrangler login`, `npx wrangler secret put VAPID_PRIVATE` i `npx wrangler deploy`.
+Obavještenja (kad istekne odmor, i nedjeljom u 20 h sedmični izvještaj) šalje mali server u `push/` (Cloudflare Workers, besplatni plan). Server ne vidi treninge: zna adresu za obavještenja, vrijeme i tekst obavještenja koje treba poslati (npr. „Sljedeći: Bench press, 2. set“ ili „4 od 4 treninga · 69 setova · 3 nova rekorda“), dok ga ne pošalje. Postavljanje: u `push/` pokreni `npm install`, `npx wrangler login`, `npx wrangler secret put VAPID_PRIVATE` i `npx wrangler deploy`.
