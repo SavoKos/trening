@@ -4,7 +4,10 @@ Web aplikacija za iPhone za plan treninga gornjeg dijela tijela u 4 dana (Dan 1�
 
 - upis kilograma i ponavljanja za svaki set, uz prikaz šta je urađeno prošli put
 - tajmer za odmor, sa obavještenjem kad istekne i kad je telefon zaključan
-- napredak po vježbi, kalendar treninga i istorija
+- prijedlog težine: veća kad prvi set dođe do vrha raspona, a ostali su blizu; kod lakih bučica prvo više ponavljanja; manja kad prvi set dva puta zaredom padne ispod raspona
+- dugmad − i + ispod seta koji je na redu, za upis bez tastature
+- napredak po vježbi (grafikon sa prosjekom zadnja 3 treninga, najviše ponavljanja po težini), kalendar treninga i istorija
+- setovi po mišiću za sedmicu, gdje pomoćni mišić dobija pola seta
 - dodatni set mimo plana, bilješka uz trening, ciljevi po vježbi sa procjenom kad ćeš ih dostići
 - plan se mijenja u aplikaciji: setovi, ponavljanja, redoslijed, dodavanje i uklanjanje vježbi
 
