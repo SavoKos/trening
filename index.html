@@ -257,8 +257,6 @@ details.rules b{color:var(--ink)}
 .sw::after{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .2s}
 .sw:checked{background:#30c15a}
 .sw:checked::after{transform:translateX(20px)}
-ol.steps{margin:0;padding:12px 14px 12px 34px;font-size:15px;border-top:1px solid var(--ln)}
-ol.steps li{margin:5px 0}
 .dlg{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:24px;background:rgba(0,0,0,.45)}
 .dlg>div{width:100%;max-width:340px;background:var(--bg);border-radius:20px;padding:20px}
 .dlg h2{font-size:19px;margin:0 0 6px}
@@ -276,6 +274,19 @@ ol.steps li{margin:5px 0}
 .xs svg{width:17px;height:17px}
 .eb .xs{margin-top:0}
 .row.xtra .n{color:light-dark(var(--d),var(--c))}
+.ex{scroll-margin-top:12px}
+.ex.fin{padding:0}
+.exf{display:flex;align-items:center;gap:10px;width:100%;min-height:60px;padding:10px 12px 10px 14px;text-align:left}
+.exf>span:first-child{flex:1}
+.exf b{display:block;font-size:16px;font-weight:650;line-height:1.3;overflow-wrap:break-word}
+.exf small{display:block;font-size:14px;color:var(--mu);margin-top:2px;font-variant-numeric:tabular-nums}
+.exf .chv{flex:none;color:var(--mu)}
+.nb.up .chv{transform:rotate(180deg)}
+.ex.prf{animation:prc 1.4s ease-out}
+@keyframes prc{0%{box-shadow:0 0 0 3px color-mix(in srgb,#f59e0b 75%,transparent)}100%{box-shadow:0 0 0 3px transparent}}
+.exb{text-align:left;font-weight:inherit;line-height:inherit;min-height:32px}
+.exb .inf{display:inline-block;vertical-align:-2px;margin-left:6px;color:var(--mu)}
+.exb[aria-expanded=true] .inf{color:light-dark(var(--d),var(--c))}
 .goal{background:var(--sf);border-radius:14px;padding:11px 13px;margin:0 0 12px;font-size:15px}
 .gh{display:flex;justify-content:space-between;gap:12px;margin-bottom:8px}
 .gh span:last-child{color:var(--mu);white-space:nowrap}
@@ -369,18 +380,20 @@ const RULES=`<details class="rules"><summary>Pravila plana</summary><ul>
 <li><b>Kalorije:</b> blagi suficit (oko 200–300 kcal dnevno) ako želiš da dobiješ masu.</li></ul></details>`;
 /* the default plan, kept as it is; DAYS[].ex becomes the user's own plan where S.plan has one (applyPlan) */
 const BASE=DAYS.map(D=>D.ex.map(e=>Object.assign({},e))),BASEN={};BASE.forEach(L=>L.forEach(e=>{if(!BASEN[e.id])BASEN[e.id]=e}));
-const KEY='trening.v1',DEF={sound:true,wake:true,sc:false,scName:'Odmor',restC:150,restI:75,sug:true,incB:2.5,incD:2,incM:2.5,week:true};
+const KEY='trening.v1',DEF={sound:true,wake:true,restC:150,restI:75,sug:true,incB:2.5,incD:2,incM:2.5,week:true};
 let MEM=null;
 const load=()=>{try{const t=localStorage.getItem(KEY);return t?JSON.parse(t):null}catch(e){return MEM}};
 const raw=load()||{},obj=o=>o&&typeof o==='object'&&!Array.isArray(o)?o:{};
 const S={sessions:Array.isArray(raw.sessions)?raw.sessions.filter(s=>s&&typeof s.id==='string'&&[1,2,3,4].includes(s.day)&&typeof s.start==='number'&&s.sets&&typeof s.sets==='object'&&Object.values(s.sets).every(Array.isArray)):[],active:raw.active||null,timer:raw.timer||null,set:Object.assign({},DEF,raw.set||{}),inst:!!raw.inst,nx:[1,2,3,4].includes(raw.nx)?raw.nx:null,notes:obj(raw.notes),steps:obj(raw.steps),custom:obj(raw.custom),swap:obj(raw.swap),hush:obj(raw.hush),goals:obj(raw.goals),plan:obj(raw.plan),pex:obj(raw.pex)};
+delete S.set.sc;delete S.set.scName;/* settings of the removed alarm in the Clock app */
 /* notifications (rest over, weekly report) go through the small push server in push/ (a Cloudflare Worker); PS is the timer end it was last told */
 const PUSH=location.hostname==='localhost'?'http://127.0.0.1:8787':'https://trening-push.savo-kos-sk.workers.dev',VAPID='BCgjB5TKkuqK32uDXZaHhJ1s_0_LMp2DX6fFfI7GIvlpbytBbaq-smAfeTt7JumUq9jYBU8Y7DsUQXuwSPFeOYM';
 let SWR=null,PS=S.timer&&!S.timer.fired?S.timer.end:0,PV=0,WT=0;
 const store=()=>{const t=JSON.stringify(S);try{localStorage.setItem(KEY,t)}catch(e){MEM=JSON.parse(t)}};
 /* the weekly report follows every change, a few seconds later so typing does not send a request per key */
 const save=()=>{store();pushSync();clearTimeout(WT);WT=setTimeout(weekSync,3000)};
-const V={tab:'t',day:1,train:false,date:0};
+/* open: finished exercises opened again (training id + exercise); desc: exercises showing the plan's description */
+const V={tab:'t',day:1,train:false,date:0,open:new Set(),desc:new Set()};
 const $=s=>document.querySelector(s),HERO=$('#hero'),MAIN=$('#main');
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=n=>String(Math.round(n*100)/100).replace('.',',');
@@ -448,6 +461,8 @@ const fsx=x=>x.w?fmt(x.w)+'×'+x.r:x.r+' pon.';
 const fdur=ms=>{const s=Math.max(0,Math.floor(ms/1000)),h=Math.floor(s/3600),m=Math.floor(s%3600/60),z=x=>String(x).padStart(2,'0');return h?h+':'+z(m)+':'+z(s%60):m+':'+z(s%60)};
 const PEN='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>';
 const PLUS='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
+const CHEV='<svg class="chv" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+const INFO='<svg class="inf" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5v.5"/></svg>';
 const NOTE='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h14v11l-5 5H5z"/><path d="M14 20v-5h5"/></svg>';
 const CLOCK='<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/></svg>';
 const FRAMED=(()=>{try{return window.top!==window.self}catch(e){return true}})();
@@ -492,13 +507,22 @@ const top=!!pv&&ps.length>=e.sets&&ps.slice(0,e.sets).every(x=>x.r>=e.hi),up=top
 let tag='';if(dn.length>=e.sets)tag=dn.some(x=>prs.has(x))?'<span class="tag pr">Rekord</span>':pv?`<span class="tag ${verdict(dn,ps)}">${VT[verdict(dn,ps)]}</span>`:'<span class="tag">Gotovo</span>';else if(dn.length)tag=`<span class="tag">${dn.length}/${e.sets}</span>`;
 const hint=top&&dn.length<e.sets?`<p class="hint">${UP}<span>Prošli put svi setovi na ${e.hi}+ ponavljanja. ${up?`Prijedlog za danas: +${fmt(st)} kg.`:'Povećaj težinu.'}</span></p>`:'';
 const note=S.notes[e.id]?`<p class="unote">${NOTE}<span>${esc(S.notes[e.id])}</span></p>`:'',slot=e.slot||e.id,stl=!top&&!dn.length?stallBox(e.id,true):'';
-const sub=e.slot?`<p class="swp">${SWAP}<span>Zamjena za ${esc(e.slotName)}${S.swap[slot]&&S.swap[slot].keep?', stalno':''}</span><button class="lnk" data-unswap="${slot}">Vrati po planu</button></p>`:e.note?`<p class="exn">${esc(e.note)}</p>`:'';
+/* the plan's description shows the first time; after that a tap on the name opens it */
+const dsc=!e.slot&&!!e.note,dOpen=dsc&&(!pv||V.desc.has(e.id));
+const sub=e.slot?`<p class="swp">${SWAP}<span>Zamjena za ${esc(e.slotName)}${S.swap[slot]&&S.swap[slot].keep?', stalno':''}</span><button class="lnk" data-unswap="${slot}">Vrati po planu</button></p>`:dOpen?`<p class="exn">${esc(e.note)}</p>`:'';
+/* an exercise with every set done folds into one line, so the next one moves up; a tap opens it again */
+const fin=!!cur&&dn.length>=n,key=cur?cur.id+':'+e.id:'',open=fin&&V.open.has(key);
+if(fin&&!open)return `<article class="ex fin" data-ex="${e.id}"><button class="exf" data-exp="${e.id}" aria-expanded="false" aria-label="${esc(e.name)}, gotovo, otvori"><span><b>${esc(e.name)}</b><small>${dn.map(x=>prs.has(x)?`<span class="prt">${fsx(x)}</span>`:fsx(x)).join(' · ')}</small></span>${tag}${CHEV}</button></article>`;
 /* a set beyond the plan: offered once every row is done; an extra row still empty can be taken away */
 const lx=arr[n-1],more=cur&&dn.length>=n?`<button class="xs" data-xset="${e.id}">${PLUS}Dodatni set</button>`:n>e.sets&&!(lx&&lx.done)?`<button class="xs" data-xdel="${e.id}">Ukloni dodatni set</button>`:'';
 let rows='';for(let i=0;i<n;i++){const p=ps[i]||ps[ps.length-1]||null,x=arr[i]||null,ok=!!(x&&x.done),dl=ok?delta(x,p):null,sw=p?(up?Math.round((p.w+st)*100)/100:p.w):null,sr=p?(up?e.lo:p.r):null;
 const sm=ok&&prs.has(x)?'<small class="pr">Rekord</small>':dl?`<small class="${dl[0]}">${dl[1]}</small>`:'';
 rows+=`<div class="row${ok?' done':''}${i>=e.sets?' xtra':''}" data-i="${i}"><span class="n">${i+1}</span><span class="pv">${p?(p.w?fmt(p.w)+' × '+p.r:p.r+' pon.'):'—'}${sm}</span><input class="in kg${up?' sug':''}" inputmode="decimal" enterkeyhint="next" autocomplete="off" aria-label="Set ${i+1}, kilogrami" placeholder="${sw!=null?fmt(sw):e.bw?'0':'kg'}" data-p="${sw!=null?sw:''}" value="${x&&x.w!=null?fmt(x.w):''}"><input class="in re${up?' sug':''}" inputmode="numeric" enterkeyhint="done" autocomplete="off" aria-label="Set ${i+1}, ponavljanja" placeholder="${sr!=null?sr:e.lo+'–'+e.hi}" data-p="${sr!=null?sr:''}" value="${x&&x.r!=null?x.r:''}"><button class="ck" aria-label="Set ${i+1} gotov" aria-pressed="${ok}">${CK}</button></div>`}
-return `<article class="ex" data-ex="${e.id}"><div class="exh"><div><h3>${esc(e.name)}</h3><p class="exm">${e.sets} × ${e.lo}–${e.hi} · odmor ${mmss(rest(e))}${pv?' · prošli put '+dshort(pv.s.start):''}</p></div><div class="exr">${tag}<button class="nb" data-swap="${slot}" aria-label="Zamijeni vježbu: ${esc(e.name)}">${SWAP}</button><button class="nb" data-note="${e.id}" aria-label="Bilješka i korak težine: ${esc(e.name)}">${PEN}</button></div></div>${sub}${note}${hint}${stl}<div class="sets"><div class="row rh"><span>Set</span><span>Prošli put</span><span>${e.bw?'+kg':'kg'}</span><span>Pon.</span><span></span></div>${rows}</div>${more}</article>`}
+return `<article class="ex" data-ex="${e.id}"><div class="exh"><div><h3>${dsc?`<button class="exb" data-desc="${e.id}" aria-expanded="${dOpen}">${esc(e.name)}${INFO}</button>`:esc(e.name)}</h3><p class="exm">${e.sets} × ${e.lo}–${e.hi} · odmor ${mmss(rest(e))}${pv?' · prošli put '+dshort(pv.s.start):''}</p></div><div class="exr">${tag}${open?`<button class="nb up" data-exp="${e.id}" aria-expanded="true" aria-label="Skupi: ${esc(e.name)}">${CHEV}</button>`:''}<button class="nb" data-swap="${slot}" aria-label="Zamijeni vježbu: ${esc(e.name)}">${SWAP}</button><button class="nb" data-note="${e.id}" aria-label="Bilješka, cilj i korak težine: ${esc(e.name)}">${PEN}</button></div></div>${sub}${note}${hint}${stl}<div class="sets"><div class="row rh"><span>Set</span><span>Prošli put</span><span>${e.bw?'+kg':'kg'}</span><span>Pon.</span><span></span></div>${rows}</div>${more}</article>`}
+/* one card again in place: open or fold a finished exercise, show or hide its description */
+function redrawCard(id){const el=MAIN.querySelector(`.ex[data-ex="${id}"]`),D=DAYS[V.day-1],e=slots(D).find(x=>x.id===id);if(!el||!e)return;const a=active(),t=document.createElement('div');t.innerHTML=card(D,e,a&&a.day===V.day?a:null);el.replaceWith(t.firstElementChild);return MAIN.querySelector(`.ex[data-ex="${id}"]`)}
+function toggleCard(id){const a=active();if(!a)return;const k=a.id+':'+id;if(V.open.has(k))V.open.delete(k);else V.open.add(k);const el=redrawCard(id);if(el){const b=el.querySelector('[data-exp]');if(b)b.focus();const r=el.getBoundingClientRect();if(r.top<0)el.scrollIntoView({block:'start'})}}
+function toggleDesc(id){if(V.desc.has(id))V.desc.delete(id);else V.desc.add(id);const el=redrawCard(id),b=el&&el.querySelector('[data-desc]');if(b)b.focus()}
 let lastPlate=0;
 function accent(D,el){const s=(el||document.documentElement).style;s.setProperty('--c',D.c);s.setProperty('--d',D.d);s.setProperty('--l',D.l);s.setProperty('--k',D.k)}
 /* rest days: the plan rests 1 day after Dan 2 and 2 days after Dan 4 */
@@ -547,7 +571,7 @@ openSheet(`<h2 class="st">Bilješka uz trening</h2><p class="mu">Dan ${D.n} · n
 <div class="acts" style="margin-top:18px"><button class="btn ghost" data-close>Otkaži</button><button class="btn" id="s-save">Sačuvaj</button></div>`,D);
 const t=$('#s-txt');t.value=(cur&&cur.note)||'';
 $('#s-save').onclick=()=>{const v=t.value.trim().slice(0,200),a2=active(),c2=a2&&a2.day===V.day?a2:null;if(!v&&!c2){closeSheet();return}const s=c2||sessionFor(V.day);if(v)s.note=v;else delete s.note;save();closeSheet();renderTrain();toast(v?'Bilješka je sačuvana':'Bilješka je obrisana')}}
-function refreshCard(el){const D=DAYS[V.day-1],e=slots(D).find(x=>x.id===el.dataset.ex),a=active(),cur=a&&a.day===V.day?a:null,t=document.createElement('div');t.innerHTML=card(D,e,cur);const nw=t.firstElementChild,nr=nw.querySelectorAll('.row[data-i]');el.querySelector('.exh').innerHTML=nw.querySelector('.exh').innerHTML;el.querySelectorAll('.row[data-i]').forEach((r,i)=>{r.className=nr[i].className;r.querySelector('.pv').innerHTML=nr[i].querySelector('.pv').innerHTML})}
+function refreshCard(el){const D=DAYS[V.day-1],e=slots(D).find(x=>x.id===el.dataset.ex),a=active(),cur=a&&a.day===V.day?a:null,t=document.createElement('div');t.innerHTML=card(D,e,cur);const nw=t.firstElementChild,nr=nw.querySelectorAll('.row[data-i]');if(!nw.querySelector('.exh')||nr.length!==el.querySelectorAll('.row[data-i]').length){el.replaceWith(nw);return}el.querySelector('.exh').innerHTML=nw.querySelector('.exh').innerHTML;el.querySelectorAll('.row[data-i]').forEach((r,i)=>{r.className=nr[i].className;r.querySelector('.pv').innerHTML=nr[i].querySelector('.pv').innerHTML})}
 function rowCtx(row){const el=row.closest('.ex'),D=DAYS[V.day-1];return{el,e:slots(D).find(x=>x.id===el.dataset.ex),i:+row.dataset.i,kg:row.querySelector('.kg'),re:row.querySelector('.re')}}
 function draft(inp){const a0=active();if(a0&&a0.day!==V.day&&nDone(a0))return;/* typing alone never ends the workout in progress */
 const row=inp.closest('.row'),c=rowCtx(row),s=sessionFor(V.day),arr=s.sets[c.e.id]||(s.sets[c.e.id]=[]),x=arr[c.i]||(arr[c.i]={});x.w=num(c.kg.value);const r=num(c.re.value);x.r=r==null?null:Math.round(r);save()}
@@ -565,7 +589,9 @@ const all=slots(D).every(e=>sdone(s,e)>=e.sets),x=arr[c.i],isPR=prObjs(c.e.id).h
 /* after the last planned set no rest; an extra set after that gets its rest, in case another one follows */
 if(all&&!was){S.timer=null;save();tick()}else{const ne=slots(D).find(e=>sdone(s,e)<e.sets);startRest(rest(c.e),c.e.name,ne?ne.name+', '+(sdone(s,ne)+1)+'. set':'')}
 renderTrain();
-const r0=MAIN.querySelector(`.ex[data-ex="${c.e.id}"] .row[data-i="${c.i}"]`);
+/* the exercise just folded: bring the next unfinished one into view */
+const ce=MAIN.querySelector(`.ex[data-ex="${c.e.id}"]`);if(ce&&ce.classList.contains('fin')){const L=[...MAIN.querySelectorAll('.ex:not(.fin)')],nx=L.find(x=>ce.compareDocumentPosition(x)&Node.DOCUMENT_POSITION_FOLLOWING)||L[0];if(nx){const t=nx.getBoundingClientRect().top;if(t<0||t>innerHeight*.55)nx.scrollIntoView({block:'start',behavior:'smooth'})}}
+const r0=MAIN.querySelector(`.ex[data-ex="${c.e.id}"] .row[data-i="${c.i}"]`)||(ce&&ce.classList.contains('fin')?ce:null);
 if(hit){toast('Cilj dostignut: '+goalTxt(c.e.id));if(r0)r0.classList.add('prf')}else if(isPR){toast('Novi rekord: '+fset(x));if(r0)r0.classList.add('prf')}else if(all&&!was)toast('Svi setovi su gotovi. Završi trening na dnu.')}
 /* one set more than the plan for this exercise today */
 function xset(id,add){const a=active();if(!a||a.day!==V.day)return;const D=DAYS[V.day-1],e=slots(D).find(x=>x.id===id);if(!e)return;const arr=a.sets[id]||(a.sets[id]=[]);
@@ -719,8 +745,7 @@ let AC=null,WL=null;
 function unlockAudio(){try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state!=='running')AC.resume()}catch(e){}}
 function beep(){if(!AC)return;try{const t0=AC.currentTime+.03;[0,.3,.6].forEach((o,i)=>{const os=AC.createOscillator(),g=AC.createGain();os.type='sine';os.frequency.value=i===2?1175:880;g.gain.setValueAtTime(.0001,t0+o);g.gain.exponentialRampToValueAtTime(.6,t0+o+.02);g.gain.exponentialRampToValueAtTime(.0001,t0+o+.24);os.connect(g);g.connect(AC.destination);os.start(t0+o);os.stop(t0+o+.26)})}catch(e){}}
 function alarm(){if(S.set.sound)beep();try{navigator.vibrate&&navigator.vibrate([250,120,250])}catch(e){}const b=$('#rest');b.classList.remove('flash');void b.offsetWidth;b.classList.add('flash')}
-function runShortcut(sec){try{location.href='shortcuts://run-shortcut?name='+encodeURIComponent(S.set.scName||'Odmor')+'&input=text&text='+sec}catch(e){}}
-function startRest(sec,label,next){S.timer={end:Date.now()+sec*1000,dur:sec,label,next:next||'',fired:false};save();tick();if(S.set.sc)runShortcut(sec)}
+function startRest(sec,label,next){S.timer={end:Date.now()+sec*1000,dur:sec,label,next:next||'',fired:false};save();tick()}
 /* push server: every change of the rest timer (start, ±15, skip, finish) moves or cancels the one scheduled notification */
 const u8=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')+'='.repeat((4-s.length%4)%4)),c=>c.charCodeAt(0));
 function pushApi(path,body){PV=Math.max(PV+1,Date.now());return fetch(PUSH+path,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(Object.assign({id:S.set.pid,v:PV},body)),keepalive:true}).then(r=>{if(!r.ok)throw new Error(r.status);return r})}
@@ -773,22 +798,15 @@ function openSettings(){openSheet(`<h2 class="st">Podešavanja</h2>
 <div class="opt"><span>Probno obavještenje<small>Dodirni, pa za 5 sekundi stiže obavještenje. Zaključaj telefon ili pređi u drugu aplikaciju.</small></span><button class="btn ghost sm" id="o-ptry">Probaj</button></div>`:`
 <div class="opt"><span>Obavještenje kad istekne odmor i sedmični izvještaj<small>Radi kad Trening otvoriš sa početnog ekrana iPhonea (iOS 16.4 ili noviji).</small></span></div>`}</div>
 <p class="sec">Plan</p><div class="grp"><div class="opt"><span>Plan treninga<small>Setovi, ponavljanja, redoslijed, dodaj ili skloni vježbu.</small></span><button class="btn ghost sm" id="o-plan">Uredi</button></div></div>
-<p class="sec">Alarm u aplikaciji Sat</p><div class="grp">
-<label class="opt"><span>Pokreni tajmer u aplikaciji Sat<small>Preko prečice iz aplikacije Shortcuts. Zvoni kao alarm i kad je telefon zaključan.</small></span><input type="checkbox" class="sw" id="o-sc"></label>
-<label class="opt"><span>Ime prečice</span><input class="in w" id="o-scn" autocomplete="off"></label>
-<ol class="steps"><li>Otvori <b>Shortcuts</b> (Prečice) i dodirni <b>+</b>.</li><li>Dodaj radnju <b>Start Timer</b>.</li><li>Dodirni trajanje, izaberi <b>Shortcut Input</b>, a jedinicu postavi na <b>sec</b>.</li><li>Nazovi prečicu <b>Odmor</b> i sačuvaj.</li><li>Ovdje uključi prekidač i dodirni <b>Probaj</b>. Prvi put iOS traži dozvolu.</li></ol>
-<div class="opt"><span>Probni tajmer od 10 sekundi</span><button class="btn ghost sm" id="o-try">Probaj</button></div></div>
 <p class="sec">Podaci</p><div class="grp">
 <div class="opt"><span>Sačuvaj kopiju<small>Fajl sa svim treninzima. Sačuvaj ga u Files ili pošalji sebi.</small></span><button class="btn ghost sm" id="o-exp">Sačuvaj</button></div>
 <div class="opt"><span>Učitaj kopiju<small>Dodaje treninge iz fajla, postojeći ostaju.</small></span><button class="btn ghost sm" id="o-imp">Učitaj</button></div>
 <div class="opt"><span>Obriši sve podatke</span><button class="btn danger sm" id="o-del">Obriši</button></div></div>
 <p class="mu" style="margin-top:12px">Podaci se čuvaju samo na ovom telefonu. Povremeno sačuvaj kopiju.</p>`);
 const g=id=>document.getElementById(id),sv=()=>{save();if(V.tab==='t')renderTrain()};
-g('o-sound').checked=S.set.sound;g('o-wake').checked=S.set.wake;g('o-sc').checked=S.set.sc;g('o-rc').value=S.set.restC;g('o-ri').value=S.set.restI;g('o-scn').value=S.set.scName;
+g('o-sound').checked=S.set.sound;g('o-wake').checked=S.set.wake;g('o-rc').value=S.set.restC;g('o-ri').value=S.set.restI;
 g('o-sound').onchange=e=>{S.set.sound=e.target.checked;if(S.set.sound){unlockAudio();beep()}sv()};
 g('o-wake').onchange=e=>{S.set.wake=e.target.checked;S.set.wake?wake():unwake();sv()};
-g('o-sc').onchange=e=>{S.set.sc=e.target.checked;sv()};
-g('o-scn').onchange=e=>{S.set.scName=e.target.value.trim()||'Odmor';e.target.value=S.set.scName;sv()};
 const sec=(el,k)=>{el.onchange=()=>{const v=num(el.value);if(v>=10&&v<=900)S.set[k]=Math.round(v);el.value=S.set[k];sv()}};sec(g('o-rc'),'restC');sec(g('o-ri'),'restI');
 g('o-sug').checked=S.set.sug;g('o-sug').onchange=e=>{S.set.sug=e.target.checked;sv()};
 const kg=(el,k)=>{el.value=fmt(S.set[k]);el.onchange=()=>{const v=num(el.value);if(v>0&&v<=20)S.set[k]=Math.round(v*100)/100;el.value=fmt(S.set[k]);sv()}};kg(g('o-ib'),'incB');kg(g('o-id'),'incD');kg(g('o-im'),'incM');
@@ -797,7 +815,7 @@ p.onchange=async()=>{if(p.checked){p.disabled=true;p.checked=await pushOn();p.di
 wk.onchange=()=>{S.set.week=wk.checked;save();weekSync();toast(S.set.week?'Izvještaj stiže u nedjelju u 20 h':'Sedmični izvještaj je isključen')};
 pt.onclick=()=>{pushApi('/at',{kind:'test',at:Date.now()+5000,title:'Probno obavještenje',body:'Ovako izgleda kad istekne odmor.'}).then(()=>toast('Stiže za 5 sekundi')).catch(()=>toast('Server se ne javlja. Provjeri internet.'))}}
 g('o-plan').onclick=()=>openPlan(V.day);
-g('o-try').onclick=()=>runShortcut(10);g('o-exp').onclick=exportData;g('o-imp').onclick=()=>$('#imp').click();
+g('o-exp').onclick=exportData;g('o-imp').onclick=()=>$('#imp').click();
 g('o-del').onclick=async()=>{if(!await ask('Obrisati sve podatke?','Svi treninzi, setovi, bilješke i ciljevi se brišu sa ovog telefona. Plan ostaje. Ovo se ne može vratiti.','Obriši sve',true))return;S.sessions=[];S.active=null;S.timer=null;S.notes={};S.steps={};S.nx=null;S.custom={};S.swap={};S.hush={};S.goals={};for(const k in EX)if(EX[k].cu)delete EX[k];prunePex();save();tick();closeSheet();V.day=1;render();toast('Svi podaci su obrisani')}}
 function openSwap(slot){const cur=vid(slot),w=S.swap[slot],D=DAYS[V.day-1];
 const row=id=>{const p=prevFor(id,null),on=id===cur,rm=EX[id].cu&&!p;return `<div class="vo"><button class="vp" data-pick="${id}" data-slot="${slot}" aria-pressed="${on}"><span><b>${esc(EX[id].name)}</b><small>${id===slot?'Po planu · ':''}${p?'zadnji put '+fset(p.sets[0])+', '+dshort(p.s.start):'još bez zapisa'}</small></span>${on?CK:''}</button>${rm?`<button class="lnk" data-unc="${id}" data-slot="${slot}">Ukloni</button>`:''}</div>`};
@@ -845,6 +863,8 @@ document.addEventListener('click',e=>{const t=e.target.closest('button,[data-clo
 if('close' in ds){closeSheet();return}
 if(ds.note){openNote(ds.note);return}
 if('snote' in ds){openSNote();return}
+if(ds.exp){toggleCard(ds.exp);return}
+if(ds.desc){toggleDesc(ds.desc);return}
 if(ds.xset){xset(ds.xset,true);return}
 if(ds.xdel){xset(ds.xdel,false);return}
 if(ds.plan){openPlan(+ds.plan);return}

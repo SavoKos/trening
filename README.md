@@ -3,7 +3,7 @@
 Web aplikacija za iPhone za plan treninga gornjeg dijela tijela u 4 dana (Dan 1–4, bez vezivanja za dane u sedmici).
 
 - upis kilograma i ponavljanja za svaki set, uz prikaz šta je urađeno prošli put
-- tajmer za odmor, sa opcionim alarmom preko iOS prečice (Shortcuts) kad je telefon zaključan
+- tajmer za odmor, sa obavještenjem kad istekne i kad je telefon zaključan
 - napredak po vježbi, kalendar treninga i istorija
 - dodatni set mimo plana, bilješka uz trening, ciljevi po vježbi sa procjenom kad ćeš ih dostići
 - plan se mijenja u aplikaciji: setovi, ponavljanja, redoslijed, dodavanje i uklanjanje vježbi
