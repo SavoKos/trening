@@ -1,1 +1,4 @@
 .claude/
+push/node_modules/
+push/.wrangler/
+push/.dev.vars

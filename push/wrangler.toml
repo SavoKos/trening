@@ -1,0 +1,17 @@
+name = "trening-push"
+main = "src/index.js"
+compatibility_date = "2025-11-01"
+
+[vars]
+# public half of the VAPID key pair; the private half is the secret VAPID_PRIVATE (wrangler secret put)
+VAPID_PUBLIC = "BCgjB5TKkuqK32uDXZaHhJ1s_0_LMp2DX6fFfI7GIvlpbytBbaq-smAfeTt7JumUq9jYBU8Y7DsUQXuwSPFeOYM"
+VAPID_SUBJECT = "https://savokos.github.io/trening/"
+
+[[durable_objects.bindings]]
+name = "PUSHER"
+class_name = "Pusher"
+
+# the free plan supports only SQLite-backed Durable Objects
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Pusher"]

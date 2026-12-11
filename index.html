@@ -161,6 +161,7 @@ body.resting main{padding-bottom:calc(var(--tab) + var(--sb) + 112px)}
 .btn.ghost{background:var(--sf);color:var(--ink)}
 .btn.danger{background:#d92d20;color:#fff}
 .btn.sm{width:auto;min-height:44px;font-size:15px;flex:none}
+.btn:disabled{opacity:.45}
 .ex+.btn{margin-top:18px}
 details.rules{margin-top:22px;border-top:1px solid var(--ln)}
 details.rules summary{min-height:52px;display:flex;align-items:center;justify-content:space-between;font-weight:600;cursor:pointer;list-style:none}
@@ -209,6 +210,19 @@ details.rules b{color:var(--ink)}
 .hb>div{display:flex;justify-content:space-between;gap:14px;padding:9px 0;border-top:1px solid var(--ln);font-size:14px}
 .hb>div span:last-child{color:var(--mu);text-align:right;font-variant-numeric:tabular-nums}
 .del{color:#d92d20;font-weight:600;min-height:44px}
+.hb>.ha{padding:2px 0;align-items:center}
+.ha button{font-size:15px}
+.edt{display:inline-flex;align-items:center;gap:6px;font-weight:600;min-height:44px;color:var(--ink)}
+.btn.addh{margin:0 0 12px}
+.edd{margin-top:14px}
+.edd .chip[aria-pressed=true]{outline-color:var(--ink)}
+.opt .in.dt{width:170px}
+.in.dt::-webkit-date-and-time-value{text-align:center}
+.eb{background:var(--sf);border-radius:16px;padding:12px 14px 8px;margin:10px 0}
+.eb h3{font-size:16px;line-height:1.3;margin:0 0 6px;font-weight:650}
+.er{display:grid;grid-template-columns:22px minmax(0,1fr) minmax(0,1fr);gap:8px;align-items:center;margin-bottom:6px}
+.er.erh{font-size:13px;color:var(--mu);margin-bottom:2px}
+.erh span:nth-child(n+2){text-align:center}
 .sheet{position:fixed;inset:0;z-index:40;display:flex;align-items:flex-end;justify-content:center}
 .sheet[hidden],.dlg[hidden]{display:none}
 .shb{position:absolute;inset:0;background:rgba(0,0,0,.45)}
@@ -323,7 +337,10 @@ let MEM=null;
 const load=()=>{try{const t=localStorage.getItem(KEY);return t?JSON.parse(t):null}catch(e){return MEM}};
 const raw=load()||{},obj=o=>o&&typeof o==='object'&&!Array.isArray(o)?o:{};
 const S={sessions:Array.isArray(raw.sessions)?raw.sessions.filter(s=>s&&typeof s.id==='string'&&[1,2,3,4].includes(s.day)&&typeof s.start==='number'&&s.sets&&typeof s.sets==='object'&&Object.values(s.sets).every(Array.isArray)):[],active:raw.active||null,timer:raw.timer||null,set:Object.assign({},DEF,raw.set||{}),inst:!!raw.inst,nx:[1,2,3,4].includes(raw.nx)?raw.nx:null,notes:obj(raw.notes),steps:obj(raw.steps),custom:obj(raw.custom),swap:obj(raw.swap),hush:obj(raw.hush)};
-const save=()=>{const t=JSON.stringify(S);try{localStorage.setItem(KEY,t)}catch(e){MEM=JSON.parse(t)}};
+/* rest-timer notifications go through the small push server in push/ (a Cloudflare Worker); PS is the timer end it was last told */
+const PUSH=location.hostname==='localhost'?'http://127.0.0.1:8787':'https://trening-push.savo-kos-sk.workers.dev',VAPID='BCgjB5TKkuqK32uDXZaHhJ1s_0_LMp2DX6fFfI7GIvlpbytBbaq-smAfeTt7JumUq9jYBU8Y7DsUQXuwSPFeOYM';
+let SWR=null,PS=S.timer&&!S.timer.fired?S.timer.end:0,PV=0;
+const save=()=>{const t=JSON.stringify(S);try{localStorage.setItem(KEY,t)}catch(e){MEM=JSON.parse(t)}pushSync()};
 const V={tab:'t',day:1,train:false,date:0};
 const $=s=>document.querySelector(s),HERO=$('#hero'),MAIN=$('#main');
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -366,11 +383,16 @@ const sdone=(s,e)=>variants(e.slot||e.id).reduce((a,v)=>a+done(s,v).length,0);
 function usedIn(s,D){const out=[],seen=new Set();D.ex.forEach(e=>variants(e.id).forEach(id=>{if(!seen.has(id)&&done(s,id).length){seen.add(id);out.push(id)}}));for(const k in s.sets)if(!seen.has(k)&&EX[k]&&done(s,k).length){seen.add(k);out.push(k)}return out}
 const SWAP='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4L3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/></svg>';
 const fset=x=>x.w?fmt(x.w)+' kg × '+x.r:x.r+' pon.';
+/* short form for set lists: 75×8, or 10 pon. for a set without added weight */
+const fsx=x=>x.w?fmt(x.w)+'×'+x.r:x.r+' pon.';
 const fdur=ms=>{const s=Math.max(0,Math.floor(ms/1000)),h=Math.floor(s/3600),m=Math.floor(s%3600/60),z=x=>String(x).padStart(2,'0');return h?h+':'+z(m)+':'+z(s%60):m+':'+z(s%60)};
 const PEN='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>';
+const PLUS='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
 const NOTE='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h14v11l-5 5H5z"/><path d="M14 20v-5h5"/></svg>';
 const CLOCK='<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/></svg>';
 const FRAMED=(()=>{try{return window.top!==window.self}catch(e){return true}})();
+/* web push needs a service worker; on iPhone it exists only in the app opened from the Home Screen */
+const CANPUSH=!FRAMED&&'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window&&(location.protocol==='https:'||location.hostname==='localhost');
 const IOS=/iP(hone|od|ad)/.test(navigator.userAgent),STANDALONE=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
 const CK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 const UP='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg>';
@@ -413,7 +435,7 @@ const note=S.notes[e.id]?`<p class="unote">${NOTE}<span>${esc(S.notes[e.id])}</s
 const sub=e.slot?`<p class="swp">${SWAP}<span>Zamjena za ${esc(e.slotName)}${S.swap[slot]&&S.swap[slot].keep?', stalno':''}</span><button class="lnk" data-unswap="${slot}">Vrati po planu</button></p>`:`<p class="exn">${esc(e.note)}</p>`;
 let rows='';for(let i=0;i<e.sets;i++){const p=ps[i]||ps[ps.length-1]||null,x=arr[i]||null,ok=!!(x&&x.done),dl=ok?delta(x,p):null,sw=p?(up?Math.round((p.w+st)*100)/100:p.w):null,sr=p?(up?e.lo:p.r):null;
 const sm=ok&&prs.has(x)?'<small class="pr">Rekord</small>':dl?`<small class="${dl[0]}">${dl[1]}</small>`:'';
-rows+=`<div class="row${ok?' done':''}" data-i="${i}"><span class="n">${i+1}</span><span class="pv">${p?fmt(p.w)+' × '+p.r:'—'}${sm}</span><input class="in kg${up?' sug':''}" inputmode="decimal" enterkeyhint="next" autocomplete="off" aria-label="Set ${i+1}, kilogrami" placeholder="${sw!=null?fmt(sw):e.bw?'0':'kg'}" data-p="${sw!=null?sw:''}" value="${x&&x.w!=null?fmt(x.w):''}"><input class="in re${up?' sug':''}" inputmode="numeric" enterkeyhint="done" autocomplete="off" aria-label="Set ${i+1}, ponavljanja" placeholder="${sr!=null?sr:e.lo+'–'+e.hi}" data-p="${sr!=null?sr:''}" value="${x&&x.r!=null?x.r:''}"><button class="ck" aria-label="Set ${i+1} gotov" aria-pressed="${ok}">${CK}</button></div>`}
+rows+=`<div class="row${ok?' done':''}" data-i="${i}"><span class="n">${i+1}</span><span class="pv">${p?(p.w?fmt(p.w)+' × '+p.r:p.r+' pon.'):'—'}${sm}</span><input class="in kg${up?' sug':''}" inputmode="decimal" enterkeyhint="next" autocomplete="off" aria-label="Set ${i+1}, kilogrami" placeholder="${sw!=null?fmt(sw):e.bw?'0':'kg'}" data-p="${sw!=null?sw:''}" value="${x&&x.w!=null?fmt(x.w):''}"><input class="in re${up?' sug':''}" inputmode="numeric" enterkeyhint="done" autocomplete="off" aria-label="Set ${i+1}, ponavljanja" placeholder="${sr!=null?sr:e.lo+'–'+e.hi}" data-p="${sr!=null?sr:''}" value="${x&&x.r!=null?x.r:''}"><button class="ck" aria-label="Set ${i+1} gotov" aria-pressed="${ok}">${CK}</button></div>`}
 return `<article class="ex" data-ex="${e.id}"><div class="exh"><div><h3>${esc(e.name)}</h3><p class="exm">${e.sets} × ${e.lo}–${e.hi} · odmor ${mmss(rest(e))}${pv?' · prošli put '+dshort(pv.s.start):''}</p></div><div class="exr">${tag}<button class="nb" data-swap="${slot}" aria-label="Zamijeni vježbu: ${esc(e.name)}">${SWAP}</button><button class="nb" data-note="${e.id}" aria-label="Bilješka i korak težine: ${esc(e.name)}">${PEN}</button></div></div>${sub}${note}${hint}${stl}<div class="sets"><div class="row rh"><span>Set</span><span>Prošli put</span><span>${e.bw?'+kg':'kg'}</span><span>Pon.</span><span></span></div>${rows}</div></article>`}
 let lastPlate=0;
 function accent(D,el){const s=(el||document.documentElement).style;s.setProperty('--c',D.c);s.setProperty('--d',D.d);s.setProperty('--l',D.l);s.setProperty('--k',D.k)}
@@ -453,7 +475,8 @@ function refreshCard(el){const D=DAYS[V.day-1],e=slots(D).find(x=>x.id===el.data
 function rowCtx(row){const el=row.closest('.ex'),D=DAYS[V.day-1];return{el,e:slots(D).find(x=>x.id===el.dataset.ex),i:+row.dataset.i,kg:row.querySelector('.kg'),re:row.querySelector('.re')}}
 function draft(inp){const a0=active();if(a0&&a0.day!==V.day&&nDone(a0))return;/* typing alone never ends the workout in progress */
 const row=inp.closest('.row'),c=rowCtx(row),s=sessionFor(V.day),arr=s.sets[c.e.id]||(s.sets[c.e.id]=[]),x=arr[c.i]||(arr[c.i]={});x.w=num(c.kg.value);const r=num(c.re.value);x.r=r==null?null:Math.round(r);save()}
-function settle(row){const c=rowCtx(row),a=active(),x=a&&a.day===V.day&&a.sets[c.e.id]&&a.sets[c.e.id][c.i];if(!x||!x.done)return;if(!(x.r>0)){x.done=false;delete x.t;save();renderTrain();return}if(x.w==null)x.w=0;save();refreshCard(c.el)}
+/* a done set edited to empty or impossible numbers goes back to not done, so it never keeps 0 kg by mistake; empty kg means 0 only for bodyweight */
+function settle(row){const c=rowCtx(row),a=active(),x=a&&a.day===V.day&&a.sets[c.e.id]&&a.sets[c.e.id][c.i];if(!x||!x.done)return;if(x.w==null&&c.e.bw)x.w=0;if(!(x.r>0&&x.r<=100)||x.w==null||x.w<0||x.w>500){x.done=false;delete x.t;save();renderTrain();return}save();refreshCard(c.el)}
 function nudge(el){el.focus();el.classList.remove('shake');void el.offsetWidth;el.classList.add('shake')}
 let BUSY=false;
 async function check(row){if(BUSY)return;const c=rowCtx(row),a=active(),cur=a&&a.day===V.day?a:null,x0=cur&&cur.sets[c.e.id]&&cur.sets[c.e.id][c.i];
@@ -463,7 +486,7 @@ if(w==null||w<0||w>500){nudge(c.kg);return}if(r==null||r<1||r>100){nudge(c.re);r
 if(a&&a.day!==V.day&&nDone(a)){const n=nDone(a);BUSY=true;const ok=await ask(`Završiti Dan ${a.day}?`,`Dan ${a.day} je u toku (${n} ${pl(n,'set','seta','setova')}). Sačuvaće se u istoriji, a počinje Dan ${V.day}.`,'Završi i počni');BUSY=false;if(!ok)return}
 const s=sessionFor(V.day),arr=s.sets[c.e.id]||(s.sets[c.e.id]=[]);arr[c.i]={w,r:Math.round(r),done:true,t:Date.now()};save();unlockAudio();wake();
 const D=DAYS[V.day-1],all=slots(D).every(e=>sdone(s,e)>=e.sets),x=arr[c.i],isPR=prObjs(c.e.id).has(x);
-if(all){S.timer=null;save();tick()}else startRest(rest(c.e),c.e.name);
+if(all){S.timer=null;save();tick()}else{const ne=slots(D).find(e=>sdone(s,e)<e.sets);startRest(rest(c.e),c.e.name,ne?ne.name+', '+(sdone(s,ne)+1)+'. set':'')}
 renderTrain();
 if(isPR){toast('Novi rekord: '+fset(x));const r=MAIN.querySelector(`.ex[data-ex="${c.e.id}"] .row[data-i="${c.i}"]`);if(r)r.classList.add('prf')}else if(all)toast('Svi setovi su gotovi. Završi trening na dnu.')}
 async function finishFlow(){const a=active();if(!a)return;const n=nDone(a);if(!await ask('Završiti trening?',`Dan ${a.day} · ${n} ${pl(n,'set','seta','setova')} upisano.`,'Završi'))return;const s=finishActive(true);S.timer=null;save();tick();unwake();V.day=nextDay();V.tab='t';V.train=false;render();scrollTo(0,0);if(s)summary(s)}
@@ -479,7 +502,7 @@ if(!ser.length)return `<button class="xr" data-open="${id}"><span><span class="x
 const bw=ser.every(p=>!p.w),k=bw?'reps':'w',L=ser[ser.length-1],ch=L[k]-ser[0][k];
 const chs=ser.length>1?` · <span class="${ch>0?'up':ch<0?'dn':''}">${ch>0?'+':ch<0?'−':'±'}${fmt(Math.abs(ch))} ${bw?'pon.':'kg'}</span>`:'';
 const sl=ser.length>3&&stall(id)?' · <span class="dn">zastoj</span>':'';
-return `<button class="xr${e.alt?' alt':''}" data-open="${id}"><span><span class="xn">${dots}${esc(e.name)}</span><span class="xm">${e.alt?'zamjena · ':''}${bw?L.reps+' pon. ukupno':fmt(L.w)+' kg × '+L.r}${chs}${sl}</span></span>${spark(ser.map(p=>p[k]))}</button>`}
+return `<button class="xr${e.alt?' alt':''}" data-open="${id}"><span><span class="xn">${dots}${esc(e.name)}</span><span class="xm">${e.alt?'zamjena · ':''}${bw?L.reps+' pon. ukupno':fset(L)}${chs}${sl}</span></span>${spark(ser.map(p=>p[k]))}</button>`}
 function weekSets(from,to){const c={g:0,l:0,r:0,b:0,t:0};S.sessions.forEach(s=>{if(s.start<from||s.start>=to)return;for(const k in s.sets){const m=EX[k]&&EX[k].m;if(m)c[m]+=done(s,k).length}});return c}
 function renderProg(){const ss=logged(),now=new Date();now.setHours(0,0,0,0);const mon=new Date(now);mon.setDate(now.getDate()-(now.getDay()+6)%7);const wk=ss.filter(s=>s.start>=+mon).length,sets=ss.reduce((a,s)=>a+nDone(s),0);
 const map={};ss.forEach(s=>{map[dkey(s.start)]=s.day});const st=new Date(mon);st.setDate(mon.getDate()-77);let cal='';
@@ -503,16 +526,44 @@ svg.innerHTML=`<defs><linearGradient id="ga" x1="0" y1="0" x2="0" y2="1"><stop o
 function openEx(id){const e=EX[id],ser=series(id),D=DAYS[e.days[0]-1],prs=prObjs(id);let h=`<h2 class="st">${esc(e.name)}</h2><p class="mu">${e.alt?'Zamjena · ':''}${e.days.map(n=>'Dan '+n).join(' i ')} · <button class="lnk" data-note="${id}">${S.notes[id]?'Uredi bilješku':'Dodaj bilješku'}</button></p>${S.notes[id]?`<p class="unote">${NOTE}<span>${esc(S.notes[id])}</span></p>`:''}${stallBox(id,false)}`;
 if(!ser.length){openSheet(h+`<p>Još nema upisanih setova za ovu vježbu.</p>`,D);return}
 const bw=ser.every(p=>!p.w),k=bw?'reps':'w',unit=bw?'pon.':'kg',L=ser[ser.length-1],F=ser[0],ch=L[k]-F[k],best=Math.max(...ser.map(p=>p[k]));
-h+=`<div class="big">${bw?L.reps+' pon.':fmt(L.w)+' kg × '+L.r}</div><p class="mu">${bw?'ukupno ponavljanja':'najteži set'} · ${dlong(L.t)}</p><div class="fg3"><div><b>${ch>0?'+':ch<0?'−':''}${fmt(Math.abs(ch))}</b><span>${unit} od ${dshort(F.t)}</span></div><div><b>${fmt(best)}</b><span>rekord, ${unit}</span></div>${bw?`<div><b>${ser.length}</b><span>${pl(ser.length,'trening','treninga','treninga')}</span></div>`:`<div><b>${fmt(Math.round(L.e1*2)/2)}</b><span>procjena 1RM, kg</span></div>`}</div>
-<div class="fig"><svg id="chart" role="img" aria-label="${bw?'Ukupno ponavljanja':'Najteži set'} po treningu"></svg></div><p class="sec">Svi treninzi</p><ul class="hl">${ser.slice().reverse().map(p=>`<li><span>${dlong(p.t)}</span><span>${p.sets.map(x=>prs.has(x)?`<b class="prt">${fmt(x.w)}×${x.r}</b>`:fmt(x.w)+'×'+x.r).join(' · ')}</span></li>`).join('')}</ul>${prs.size?'<p class="mu">Rekordi su označeni bojom.</p>':''}`;
+h+=`<div class="big">${bw?L.reps+' pon.':fset(L)}</div><p class="mu">${bw?'ukupno ponavljanja':'najteži set'} · ${dlong(L.t)}</p><div class="fg3"><div><b>${ch>0?'+':ch<0?'−':''}${fmt(Math.abs(ch))}</b><span>${unit} od ${dshort(F.t)}</span></div><div><b>${fmt(best)}</b><span>rekord, ${unit}</span></div>${bw?`<div><b>${ser.length}</b><span>${pl(ser.length,'trening','treninga','treninga')}</span></div>`:`<div><b>${fmt(Math.round(L.e1*2)/2)}</b><span>procjena 1RM, kg</span></div>`}</div>
+<div class="fig"><svg id="chart" role="img" aria-label="${bw?'Ukupno ponavljanja':'Najteži set'} po treningu"></svg></div><p class="sec">Svi treninzi</p><ul class="hl">${ser.slice().reverse().map(p=>`<li><span>${dlong(p.t)}</span><span>${p.sets.map(x=>prs.has(x)?`<b class="prt">${fsx(x)}</b>`:fsx(x)).join(' · ')}</span></li>`).join('')}</ul>${prs.size?'<p class="mu">Rekordi su označeni bojom.</p>':''}`;
 openSheet(h,D);const svg=$('#chart'),draw=()=>drawChart(svg,ser,k,unit);draw();CRO=new ResizeObserver(draw);CRO.observe(svg)}
 
 /* history view */
 function renderHist(){const ss=logged().sort((a,b)=>b.start-a.start);accent(DAYS[V.day-1]);
 HERO.innerHTML=`<div class="hx"><h1>Istorija</h1><p class="meta">${ss.length?ss.length+' '+pl(ss.length,'trening','treninga','treninga')+' · prvi '+dshort(ss[ss.length-1].start):'Još nema treninga'}</p></div>`;
-MAIN.innerHTML=ss.length?ss.map(s=>{const D=DAYS[s.day-1],n=nDone(s),dur=s.end?Math.max(1,Math.round((s.end-s.start)/60000)):0;
-const body=usedIn(s,D).map(id=>{const prs=prObjs(id);return `<div><span>${esc(EX[id].name)}</span><span>${done(s,id).map(x=>prs.has(x)?`<b class="prt">${fmt(x.w)}×${x.r}</b>`:fmt(x.w)+'×'+x.r).join(' · ')}</span></div>`}).join('');
-return `<details class="hs"><summary><span class="pd" style="background:${D.c};color:${D.k}">${D.n}</span><span><span class="hn">${D.t} · ${D.v}</span><span class="hm">${dlong(s.start)}${s.id===S.active?' · u toku':dur?' · '+dur+' min':''}</span></span><span class="r"><b>${n}</b>${pl(n,'set','seta','setova')}</span></summary><div class="hb">${body}<button class="del" data-del="${esc(s.id)}">Obriši ovaj trening</button></div></details>`}).join(''):`<div class="box">Završeni treninzi se pojavljuju ovdje, sa svim setovima.</div>`}
+const add=`<button class="btn ghost addh" data-add>${PLUS}Dodaj trening</button>`;
+/* a training added afterwards has no known length (end equals start), so it shows no minutes */
+MAIN.innerHTML=add+(ss.length?ss.map(s=>{const D=DAYS[s.day-1],n=nDone(s),dur=s.end>s.start?Math.max(1,Math.round((s.end-s.start)/60000)):0;
+const body=usedIn(s,D).map(id=>{const prs=prObjs(id);return `<div><span>${esc(EX[id].name)}</span><span>${done(s,id).map(x=>prs.has(x)?`<b class="prt">${fsx(x)}</b>`:fsx(x)).join(' · ')}</span></div>`}).join('');
+return `<details class="hs"><summary><span class="pd" style="background:${D.c};color:${D.k}">${D.n}</span><span><span class="hn">${D.t} · ${D.v}</span><span class="hm">${dlong(s.start)}${s.id===S.active?' · u toku':dur?' · '+dur+' min':''}</span></span><span class="r"><b>${n}</b>${pl(n,'set','seta','setova')}</span></summary><div class="hb">${body}<div class="ha">${s.id===S.active?'':`<button class="edt" data-edit="${esc(s.id)}">${PEN}Uredi</button>`}<button class="del" data-del="${esc(s.id)}">Obriši ovaj trening</button></div></div></details>`}).join(''):`<div class="box">Završeni treninzi se pojavljuju ovdje, sa svim setovima. Trening koji nisi upisao na vrijeme dodaj dugmetom iznad.</div>`)}
+/* edit a finished training, or add one that was not logged on the day (id null) */
+const p2=x=>String(x).padStart(2,'0'),ymd=t=>{const d=new Date(t);return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())};
+const newest=()=>S.sessions.filter(s=>s.end&&nDone(s)).sort((a,b)=>b.start-a.start)[0];
+/* the day's exercises in plan order: every variant used in the training, or for an empty slot the plan exercise (when adding, the swap in use now) */
+function editList(s,D,adding){const ids=[],put=v=>{if(!ids.includes(v))ids.push(v)};D.ex.forEach(e=>{const u=variants(e.id).filter(v=>done(s,v).length);if(u.length)u.forEach(put);else put(adding?vid(e.id):e.id)});usedIn(s,D).forEach(put);
+return ids.map(id=>{const x=EX[id],pe=D.ex.find(e=>variants(e.id).includes(id)),d=done(s,id),n=Math.max(pe?pe.sets:3,d.length),nm=esc(x.name);let rows='';
+for(let i=0;i<n;i++){const y=d[i];rows+=`<div class="er"><span class="n">${i+1}</span><input class="in kg" inputmode="decimal" autocomplete="off" aria-label="${nm}, set ${i+1}, kilogrami" placeholder="${x.bw?'0':'kg'}" value="${y&&(y.w||!x.bw)?fmt(y.w):''}"><input class="in re" inputmode="numeric" autocomplete="off" aria-label="${nm}, set ${i+1}, ponavljanja" placeholder="${pe?pe.lo+'–'+pe.hi:'pon.'}" value="${y?y.r:''}"></div>`}
+return `<div class="eb" data-id="${id}"><h3>${nm}</h3><div class="er erh"><span>Set</span><span>${x.bw?'+kg':'kg'}</span><span>Pon.</span></div>${rows}</div>`}).join('')}
+function openEdit(sid){const s0=sid?S.sessions.find(s=>s.id===sid):null;if(sid&&(!s0||s0.id===S.active))return;let day=s0?s0.day:nextDay();const D=DAYS[day-1];
+openSheet(`<h2 class="st">${s0?'Uredi trening':'Dodaj trening'}</h2><p class="mu">${s0?`Dan ${D.n} · ${D.t} · ${D.v}`:'Za trening koji nisi upisao na vrijeme. Izaberi dan i datum.'}</p>${s0?'':`<div class="chips edd" role="group" aria-label="Izaberi dan">${DAYS.map(d=>`<button class="chip" style="--cc:${d.c};--ck:${d.k}" data-eday="${d.n}" aria-pressed="${d.n===day}" aria-label="Dan ${d.n}">${d.n}</button>`).join('')}</div>`}
+<div class="grp" style="margin-top:14px"><label class="opt"><span>Datum</span><input type="date" class="in dt" id="e-date" max="${ymd(Date.now())}" value="${ymd(s0?s0.start:Date.now())}"></label></div>
+<div id="e-list"></div><p class="mu">Prazni redovi se ne računaju.</p><div class="acts" style="margin-top:12px"><button class="btn ghost" data-close>Otkaži</button><button class="btn" id="e-save">Sačuvaj</button></div>`,D);
+const draw=()=>{accent(DAYS[day-1],$('#sheet'));$('#e-list').innerHTML=editList(s0||{sets:{}},DAYS[day-1],!s0);document.querySelectorAll('[data-eday]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.eday===day))};
+draw();document.querySelectorAll('[data-eday]').forEach(b=>b.onclick=()=>{day=+b.dataset.eday;draw()});$('#e-save').onclick=()=>saveEdit(s0,day)}
+function saveEdit(s0,day){const di=$('#e-date'),m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(di.value),d=m&&new Date(+m[1],m[2]-1,+m[3]);if(!d||+d>Date.now()){nudge(di);return}
+const sets={};for(const b of $('#e-list').querySelectorAll('.eb')){const id=b.dataset.id,arr=[];for(const r of b.querySelectorAll('.er:not(.erh)')){const kg=r.querySelector('.kg'),re=r.querySelector('.re');let w=num(kg.value);const n=num(re.value);if(w==null&&n==null)continue;if(w==null&&EX[id].bw)w=0;
+if(w==null||w<0||w>500){nudge(kg);return}if(n==null||n<1||n>100){nudge(re);return}arr.push({w,r:Math.round(n)})}sets[id]=arr}
+if(!Object.values(sets).some(a=>a.length)){toast('Upiši bar jedan set');return}
+const was=!!s0&&newest()===s0;let s=s0;
+if(s0){/* a new date keeps the time of day; everything in the training moves by the same amount */const o=new Date(s0.start);d.setHours(o.getHours(),o.getMinutes(),o.getSeconds(),o.getMilliseconds());let ns=+d;const len=Math.max(0,s0.end-s0.start);if(ns>Date.now())ns=Math.max(mid(Date.now()),Date.now()-len);
+const sh=ns-s0.start;if(sh){s0.start+=sh;s0.end+=sh;for(const k in s0.sets)for(const x of s0.sets[k])if(x&&x.t)x.t+=sh}
+for(const id in sets){const old=done(s0,id);if(sets[id].length)s0.sets[id]=sets[id].map((x,i)=>({w:x.w,r:x.r,done:true,t:(old[i]&&old[i].t)||s0.start}));else delete s0.sets[id]}}
+else{d.setHours(12,0,0,0);const st=Math.min(+d,Date.now());let id='s'+st.toString(36);while(S.sessions.some(x=>x.id===id))id+='x';s={id,day,start:st,end:st,sets:{}};for(const k in sets)if(sets[k].length)s.sets[k]=sets[k].map(x=>({w:x.w,r:x.r,done:true,t:st}));S.sessions.push(s)}
+/* a training that becomes the latest one decides the next day, as if it had just been finished */
+if(!was&&newest()===s)S.nx=null;if(!active())V.day=nextDay();save();closeSheet();render();
+const b=[...MAIN.querySelectorAll('[data-edit]')].find(x=>x.dataset.edit===s.id);if(b)b.closest('details').open=true;toast(s0?'Izmjene su sačuvane':'Trening je dodat')}
 async function delSession(id){if(!await ask('Obrisati trening?','Ovo se ne može vratiti.','Obriši',true))return;S.sessions=S.sessions.filter(s=>s.id!==id);if(S.active===id){S.active=null;S.timer=null;tick();unwake()}save();render();toast('Trening je obrisan')}
 
 /* sheet, dialog, toast */
@@ -527,7 +578,23 @@ function unlockAudio(){try{AC=AC||new(window.AudioContext||window.webkitAudioCon
 function beep(){if(!AC)return;try{const t0=AC.currentTime+.03;[0,.3,.6].forEach((o,i)=>{const os=AC.createOscillator(),g=AC.createGain();os.type='sine';os.frequency.value=i===2?1175:880;g.gain.setValueAtTime(.0001,t0+o);g.gain.exponentialRampToValueAtTime(.6,t0+o+.02);g.gain.exponentialRampToValueAtTime(.0001,t0+o+.24);os.connect(g);g.connect(AC.destination);os.start(t0+o);os.stop(t0+o+.26)})}catch(e){}}
 function alarm(){if(S.set.sound)beep();try{navigator.vibrate&&navigator.vibrate([250,120,250])}catch(e){}const b=$('#rest');b.classList.remove('flash');void b.offsetWidth;b.classList.add('flash')}
 function runShortcut(sec){try{location.href='shortcuts://run-shortcut?name='+encodeURIComponent(S.set.scName||'Odmor')+'&input=text&text='+sec}catch(e){}}
-function startRest(sec,label){S.timer={end:Date.now()+sec*1000,dur:sec,label,fired:false};save();tick();if(S.set.sc)runShortcut(sec)}
+function startRest(sec,label,next){S.timer={end:Date.now()+sec*1000,dur:sec,label,next:next||'',fired:false};save();tick();if(S.set.sc)runShortcut(sec)}
+/* push server: every change of the rest timer (start, ±15, skip, finish) moves or cancels the one scheduled notification */
+const u8=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')+'='.repeat((4-s.length%4)%4)),c=>c.charCodeAt(0));
+function pushApi(path,body){PV=Math.max(PV+1,Date.now());return fetch(PUSH+path,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(Object.assign({id:S.set.pid,v:PV},body)),keepalive:true}).then(r=>{if(!r.ok)throw new Error(r.status);return r})}
+function pushSync(){if(!S.set.push||!S.set.pid)return;const t=S.timer,want=t&&!t.fired&&t.end>Date.now()+1000?t.end:0;if(want===PS)return;
+if(!want&&PS<Date.now()){PS=0;return}/* it already went off, nothing to cancel */
+PS=want;pushApi(want?'/at':'/cancel',want?{at:want,title:'Odmor gotov',body:t.next?'Sljedeći: '+t.next:t.label}:{}).catch(()=>{})}
+async function pushOn(){if(!SWR){toast('Obavještenja trenutno nisu dostupna');return false}
+try{if(await Notification.requestPermission()!=='granted'){toast('Obavještenja su blokirana. Uključi ih u Podešavanjima iPhonea → Obavještenja → Trening.');return false}
+const sub=await SWR.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:u8(VAPID)});
+if(!S.set.pid)S.set.pid=[...crypto.getRandomValues(new Uint8Array(16))].map(b=>b.toString(16).padStart(2,'0')).join('');
+await pushApi('/sub',{sub:sub.toJSON()})}catch(e){toast('Uključivanje nije uspjelo. Provjeri internet i probaj ponovo.');return false}
+S.set.push=true;PS=0;save();toast('Obavještenja su uključena');return true}
+function pushOff(){if(S.set.pid)pushApi('/unsub',{}).catch(()=>{});S.set.push=false;save();if(SWR)SWR.pushManager.getSubscription().then(s=>s&&s.unsubscribe()).catch(()=>{})}
+/* on start: the phone can drop the subscription or the permission; otherwise tell the server again in case the address changed */
+function pushCheck(){if(!S.set.push||!SWR)return;SWR.pushManager.getSubscription().then(s=>{if(!s||Notification.permission!=='granted'){S.set.push=false;save();toast('Obavještenja su se isključila. Uključi ih ponovo u Podešavanjima.');return}pushApi('/sub',{sub:s.toJSON()}).catch(()=>{})}).catch(()=>{})}
+function clearNotes(){try{SWR&&SWR.getNotifications&&SWR.getNotifications({tag:'odmor'}).then(a=>a.forEach(n=>n.close())).catch(()=>{})}catch(e){}}
 function adj(d){const t=S.timer;if(!t)return;if(t.end<=Date.now()){if(d<0)return;t.end=Date.now()+d*1000;t.dur=d;t.fired=false}else{t.end=Math.max(Date.now()+1000,t.end+d*1000);t.dur=Math.max(1,t.dur+d)}save();tick()}
 function tick(){const du=document.getElementById('dur');if(du){const a=active();if(a)du.lastElementChild.textContent=fdur(Date.now()-a.start)}
 const t=S.timer,bar=$('#rest');if(!t){if(!bar.hidden){bar.hidden=true;document.body.classList.remove('resting')}return}
@@ -549,7 +616,11 @@ function openSettings(){openSheet(`<h2 class="st">Podešavanja</h2>
 <label class="opt"><span>Korak za šipku, kg</span><input class="in" id="o-ib" inputmode="decimal"></label>
 <label class="opt"><span>Korak za bučice, kg</span><input class="in" id="o-id" inputmode="decimal"></label>
 <label class="opt"><span>Korak za sajlu i mašinu, kg<small>Za jednu vježbu ga mijenjaš preko olovke na njenoj kartici.</small></span><input class="in" id="o-im" inputmode="decimal"></label></div>
-<p class="sec">Alarm i kad je telefon zaključan</p><div class="grp">
+<p class="sec">Obavještenje</p><div class="grp">${CANPUSH?`
+<label class="opt"><span>Obavještenje kad istekne odmor<small>Stiže i kad si u drugoj aplikaciji ili je telefon zaključan.</small></span><input type="checkbox" class="sw" id="o-push"></label>
+<div class="opt"><span>Probno obavještenje<small>Dodirni, pa za 5 sekundi stiže obavještenje. Zaključaj telefon ili pređi u drugu aplikaciju.</small></span><button class="btn ghost sm" id="o-ptry">Probaj</button></div>`:`
+<div class="opt"><span>Obavještenje kad istekne odmor<small>Radi kad Trening otvoriš sa početnog ekrana iPhonea (iOS 16.4 ili noviji).</small></span></div>`}</div>
+<p class="sec">Alarm u aplikaciji Sat</p><div class="grp">
 <label class="opt"><span>Pokreni tajmer u aplikaciji Sat<small>Preko prečice iz aplikacije Shortcuts. Zvoni kao alarm i kad je telefon zaključan.</small></span><input type="checkbox" class="sw" id="o-sc"></label>
 <label class="opt"><span>Ime prečice</span><input class="in w" id="o-scn" autocomplete="off"></label>
 <ol class="steps"><li>Otvori <b>Shortcuts</b> (Prečice) i dodirni <b>+</b>.</li><li>Dodaj radnju <b>Start Timer</b>.</li><li>Dodirni trajanje, izaberi <b>Shortcut Input</b>, a jedinicu postavi na <b>sec</b>.</li><li>Nazovi prečicu <b>Odmor</b> i sačuvaj.</li><li>Ovdje uključi prekidač i dodirni <b>Probaj</b>. Prvi put iOS traži dozvolu.</li></ol>
@@ -568,6 +639,9 @@ g('o-scn').onchange=e=>{S.set.scName=e.target.value.trim()||'Odmor';e.target.val
 const sec=(el,k)=>{el.onchange=()=>{const v=num(el.value);if(v>=10&&v<=900)S.set[k]=Math.round(v);el.value=S.set[k];sv()}};sec(g('o-rc'),'restC');sec(g('o-ri'),'restI');
 g('o-sug').checked=S.set.sug;g('o-sug').onchange=e=>{S.set.sug=e.target.checked;sv()};
 const kg=(el,k)=>{el.value=fmt(S.set[k]);el.onchange=()=>{const v=num(el.value);if(v>0&&v<=20)S.set[k]=Math.round(v*100)/100;el.value=fmt(S.set[k]);sv()}};kg(g('o-ib'),'incB');kg(g('o-id'),'incD');kg(g('o-im'),'incM');
+if(CANPUSH){const p=g('o-push'),pt=g('o-ptry');p.checked=!!S.set.push;pt.disabled=!S.set.push;
+p.onchange=async()=>{if(p.checked){p.disabled=true;p.checked=await pushOn();p.disabled=false}else pushOff();pt.disabled=!S.set.push};
+pt.onclick=()=>{PS=-1;pushApi('/at',{at:Date.now()+5000,title:'Probno obavještenje',body:'Ovako izgleda kad istekne odmor.'}).then(()=>toast('Stiže za 5 sekundi')).catch(()=>toast('Server se ne javlja. Provjeri internet.'))}}
 g('o-try').onclick=()=>runShortcut(10);g('o-exp').onclick=exportData;g('o-imp').onclick=()=>$('#imp').click();
 g('o-del').onclick=async()=>{if(!await ask('Obrisati sve podatke?','Svi treninzi, setovi i bilješke se brišu sa ovog telefona. Ovo se ne može vratiti.','Obriši sve',true))return;S.sessions=[];S.active=null;S.timer=null;S.notes={};S.steps={};S.nx=null;S.custom={};S.swap={};S.hush={};for(const k in EX)if(EX[k].cu)delete EX[k];save();tick();closeSheet();V.day=1;render();toast('Svi podaci su obrisani')}}
 function openSwap(slot){const cur=vid(slot),w=S.swap[slot],D=DAYS[V.day-1];
@@ -614,6 +688,8 @@ if(ds.setnx){S.nx=+ds.setnx;save();renderTrain();toast('Dan '+S.nx+' je sada slj
 if(ds.go){V.day=+ds.go;V.tab='t';render();return}
 if(ds.tab){if(ds.tab!==V.tab){V.tab=ds.tab;render();scrollTo(0,0)}return}
 if(ds.open){openEx(ds.open);return}
+if(ds.edit){openEdit(ds.edit);return}
+if('add' in ds){openEdit(null);return}
 if(ds.del){delSession(ds.del);return}
 if('fin' in ds||t.id==='fin'){finishFlow();return}
 if(t.classList.contains('ck')){check(t.closest('.row'));return}
@@ -622,9 +698,9 @@ document.addEventListener('input',e=>{if(e.target.matches('.row .in'))draft(e.ta
 document.addEventListener('change',e=>{if(e.target.matches('.row .in'))settle(e.target.closest('.row'))});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#sheet').hidden)closeSheet();if(e.key==='Enter'&&e.target.matches('.row .in')){e.preventDefault();if(e.target.classList.contains('kg'))e.target.closest('.row').querySelector('.re').focus();else e.target.blur()}});
 document.addEventListener('pointerdown',()=>{if(AC&&AC.state!=='running')unlockAudio()},{passive:true});
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){const fin=autoFinish(),nd=mid(Date.now())!==V.date;if(fin||nd){V.date=mid(Date.now());V.train=false;V.day=active()?active().day:nextDay();render()}tick();wake()}});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){const fin=autoFinish(),nd=mid(Date.now())!==V.date;if(fin||nd){V.date=mid(Date.now());V.train=false;V.day=active()?active().day:nextDay();render()}tick();wake();clearNotes()}});
 autoFinish();V.date=mid(Date.now());V.day=active()?active().day:nextDay();render();tick();setInterval(tick,250);
-if(!FRAMED&&'serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+if(!FRAMED&&'serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').then(r=>{SWR=r;pushCheck();clearNotes()}).catch(()=>{});
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 }
 </script>

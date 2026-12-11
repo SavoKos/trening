@@ -9,3 +9,5 @@ Web aplikacija za iPhone za plan treninga gornjeg dijela tijela u 4 dana (Dan 1�
 Instalacija: otvori stranicu u Safariju na iPhoneu, pa **Share → Add to Home Screen**.
 
 Podaci se čuvaju samo na telefonu. Kopija se pravi u Podešavanjima aplikacije.
+
+Obavještenje kad istekne odmor (i kad si u drugoj aplikaciji) šalje mali server u `push/` (Cloudflare Workers, besplatni plan). Server zna samo adresu za obavještenja i vrijeme, ne i treninge. Postavljanje: u `push/` pokreni `npm install`, `npx wrangler login`, `npx wrangler secret put VAPID_PRIVATE` i `npx wrangler deploy`.

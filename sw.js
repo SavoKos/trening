@@ -1,5 +1,5 @@
 // Offline cache: app shell first from cache, refreshed in the background.
-const CACHE = 'trening-v6';
+const CACHE = 'trening-v7';
 const CORE = ['./', 'index.html', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {
@@ -11,6 +11,30 @@ self.addEventListener('activate', e => {
     caches.keys()
       .then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k))))
       .then(() => self.clients.claim())
+  );
+});
+
+// "Rest is over" from the push server (push/): shown also when the app is in the background or the phone is locked.
+// iOS requires every push to show a notification; the same tag replaces an older one instead of piling up.
+self.addEventListener('push', e => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch (err) {}
+  e.waitUntil(self.registration.showNotification(d.title || 'Odmor gotov', {
+    body: d.body || '',
+    tag: 'odmor',
+    renotify: true,
+    icon: 'icon-192.png',
+    timestamp: d.at || Date.now(),
+  }));
+});
+
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  e.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
+      for (const c of list) if ('focus' in c) return c.focus();
+      return self.clients.openWindow(self.registration.scope);
+    })
   );
 });
 
